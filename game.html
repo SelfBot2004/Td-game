@@ -82,7 +82,7 @@ function campaignAction(){
  return i<0?'<strong>Campaign cleared</strong>':btn((i?'Continue':'Start')+' · '+worlds[i>>2][0]+' '+(i%4+1),'start('+i+')','go')
 }
 function home(){
- screen(`<div class=row><h2>Frontier chart</h2><strong class=gold>★ ${total()} / 120</strong>${campaignAction()}${btn('Survival','start(0,\'endless\')')}${btn('Hardcore','start(0,\'challenge\')')}</div>
+ screen(`<div class=row><h2>Frontier chart</h2><strong class=gold>★ ${total()} / 120</strong>${campaignAction()}${btn('Bestiary','bestiary()')}${btn('Survival','start(0,\'endless\')')}${btn('Hardcore','start(0,\'challenge\')')}</div>
  ${data.checkpoint?btn('Resume saved battle','resumeBattle()','go'):''}<small>Survival best: wave ${data.survivalBest||0} · Hardcore clears: ${Object.keys(data.challengeWins||{}).length}</small><small>Clear four sectors to open the next planet. Hunt each world's signature drop at its last stronghold.</small>
  <div class=grid>${worlds.map(([n,c,,item,t],i)=>`<button class=world style="--sky:${c}" onclick="sector(${i})"><label>${String(i+1).padStart(2,"0")} · ${t}</label><b>${n}</b><small>${unlocked(i*4)?maps.slice(i*4,i*4+4).filter((_,j)=>data.stars[i*4+j]).length+' / 4 cleared':'Locked'}</small><small class=gold>◆ ${item}</small></button>`).join('')}</div>
  <details><summary>How to play</summary><p>Play landscape. Tap open ground, check the range ring and confirm your commander. Tap another spot to choose a tower. Drag to adjust the preview. Keep the entire base off the road. Tap a unit to upgrade. Use Strike on a cluster to chain explosions and earn bonus credits. Upgrade two paths per weapon. Take one to tier 4 and the other to tier 2. The third adds range with its special effect. Runners move fast, armour resists fire and purple medics heal nearby enemies. Defend 12 waves.</p><p>Earn a star for survival, one for 15+ integrity and one for a perfect defence. First clears award extra scrap per star. Boss loot and XP are banked even on defeat. Return to Commander to equip gear or train.</p></details>`)
@@ -96,7 +96,7 @@ function sector(w){
  <div class=row>${maps.slice(w*4,w*4+4).map((m,j)=>btn('Hardcore '+(j+1),`start(${w*4+j},'challenge')`,'',!unlocked(w*4+j))).join('')}</div><small>Stars awarded for survival, 15+ integrity and a perfect defence. Replay any cleared sector for fresh loot.</small>`)
 }
 function roll(w,guaranteed){
- let r=Math.random(),q=guaranteed?3:r<.04?3:r<.22?2:r<.62?1:0;
+ let r=Math.random(),q=guaranteed||(data.lootPity||0)>=19?3:r<.04?3:r<.22?2:r<.62?1:0;data.lootPity=q===3?0:(data.lootPity||0)+1;data.collection??={};data.collection[w+':'+q]=true;
  let g={id:++data.uid,s:Math.floor(Math.random()*3),q,w,rank:0,roll:4+q*6+w+Math.floor(Math.random()*6)};
  data.gear.unshift(g);return g
 }
@@ -111,6 +111,9 @@ function change(id,action){
  if(action===2&&!g.locked&&!data.wear.includes(id)){data.scrap+=5*(g.q+1)+g.rank*5;data.gear=data.gear.filter(x=>x!==g)}
  save();locker(true)
 }
+function setBonus(){const gear=slots.map((_,s)=>equipped(s));return gear.every(g=>g&&g.w===gear[0].w)?1.10:1}
+function scrapCommon(){const spare=data.gear.filter(g=>g.q===0&&!g.locked&&!data.wear.includes(g.id));data.scrap+=spare.reduce((n,g)=>n+5+g.rank*5,0);data.gear=data.gear.filter(g=>!spare.includes(g));save();locker(true)}
+function reroll(id){const g=data.gear.find(g=>g.id===id);if(!g||g.locked||data.scrap<30)return;data.scrap-=30;g.roll=Math.max(g.roll,4+g.q*6+g.w+Math.floor(Math.random()*6));save();locker(true)}
 function autoEquip(){for(let s=0;s<slots.length;s++){const best=data.gear.filter(g=>g.s===s).sort((a,b)=>bonus(b)-bonus(a)||b.q-a.q)[0];if(best)data.wear[s]=best.id}save();locker(true)}
 function resetTraining(){data.skill=[0,0,0];save();locker(true)}
 let slotFilter=-1,lockedOnly=false;
@@ -125,10 +128,10 @@ function locker(keep=false){
  screen(`<label>Commander • Level ${level()}</label><h2>${data.xp} XP ${level()<50?'/ '+45*level()**2:'· MAX'} · ${points()} skill points</h2>
  <small>Level 5 unlocks Rally: +50% squad fire rate for 8 seconds, once per wave. Every level adds 3% rifle damage. All gear and training travel with you.</small>
  <div class=grid>${['Rifle damage +5%','Squad range +1%','Strike cooldown −0.5s'].map((n,i)=>btn(n+' • '+data.skill[i]+'/20',`if(points()>0){data.skill[${i}]++;save();locker()}`,'',!points()||data.skill[i]>=20)).join('')}</div>
- ${campaignAction()}${btn('Auto equip best stats','autoEquip()')}${btn('Reset training','resetTraining()')}<h2>Armoury · ${data.scrap} scrap</h2><small>Equip one item per slot. Scrap spare gear to fund upgrades. Fire rate stacks. Each signature perk applies once.</small>
+ ${campaignAction()}${btn('Auto equip best stats','autoEquip()')}${btn('Reset training','resetTraining()')}<h2>Armoury · ${data.scrap} scrap</h2><small>Collection ${Object.keys(data.collection||{}).length}/40 planet rarities · Legendary guarantee within ${20-(data.lootPity||0)} drops · ${setBonus()>1?'Matching planet set: +10% squad damage':'Equip three items from one planet for +10% squad damage'}</small>${btn('Scrap unlocked standard spares','scrapCommon()')}<small>Equip one item per slot. Scrap spare gear to fund upgrades. Fire rate stacks. Each signature perk applies once.</small>
  <div class=row>${['All',...slots].map((s,i)=>btn(s,'slotFilter='+(i-1)+';locker()',slotFilter===i-1?'on':'')).join('')}${btn('Locked only','lockedOnly=!lockedOnly;locker()',lockedOnly?'on':'')}</div>
  ${filterGear().length?'<div class=grid>'+filterGear().map(g=>{
- let on=data.wear.includes(g.id),cost=10*(g.rank+1);return `<div class="card ${on?'on':''}">${gearText(g)}${on?'':'<small>Base stat vs equipped '+(bonus(g)>=stat(g.s)?'+':'')+(bonus(g)-stat(g.s))+' percentage points</small>'}${btn(g.locked?'Unlock':'Lock',`lockGear(${g.id})`)} ${btn(on?'Equipped':'Equip',`change(${g.id},0)`,'go',on)} ${btn(g.rank===5?'Max':'Boost '+cost,`change(${g.id},1)`,'',g.rank===5||data.scrap<cost)} ${on||g.locked?'':btn('Scrap +'+(5*(g.q+1)+g.rank*5),`change(${g.id},2)`)}</div>`}).join('')+'</div>':data.gear.length?'<p>No matching gear.</p>':'<p>Defeat your first boss on wave 6 to earn gear.</p>'}`);app.scrollTop=scroll
+ let on=data.wear.includes(g.id),cost=10*(g.rank+1);return `<div class="card ${on?'on':''}">${gearText(g)}${on?'':'<small>Base stat vs equipped '+(bonus(g)>=stat(g.s)?'+':'')+(bonus(g)-stat(g.s))+' percentage points</small>'}${btn(g.locked?'Unlock':'Lock',`lockGear(${g.id})`)} ${btn(on?'Equipped':'Equip',`change(${g.id},0)`,'go',on)} ${btn('Improve roll · 30 scrap',`reroll(${g.id})`,'',g.locked||data.scrap<30)} ${btn(g.rank===5?'Max':'Boost '+cost,`change(${g.id},1)`,'',g.rank===5||data.scrap<cost)} ${on||g.locked?'':btn('Scrap +'+(5*(g.q+1)+g.rank*5),`change(${g.id},2)`)}</div>`}).join('')+'</div>':data.gear.length?'<p>No matching gear.</p>':'<p>Defeat your first boss on wave 6 to earn gear.</p>'}`);app.scrollTop=scroll
 }
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 function state(i){
@@ -209,6 +212,8 @@ function findTarget(p){
  }
  return best
 }
+function bestiary(){screen(`<h2>Enemy field guide</h2><div class=grid>${[['Patrol','Standard enemy','Any weapon'],['Runner','High movement speed','Cryo'],['Armour','Resists direct damage above half health','Rail'],['Medic','Heals nearby enemies','Arc or Siege'],['Boss','High health; drops equipment','Rail and Cryo'],['Shielded','Absorbs damage before health','Rapid fire'],['Regenerator','Recovers health over time','Concentrated damage']].map(([n,d,c])=>`<div class=card><b>${n}</b><p>${d}</p><small>Counter: ${c}</small></div>`).join('')}</div>${btn('Back','home()')}`)}
+function wavePreview(){const v=G.wave+1,counts=[0,0,0,0,0];for(let n=countWave(v);n>0;n--)counts[enemyType(v,n)]++;note(counts.map((n,k)=>n?n+' '+['patrol','runner','armour','medic','boss'][k]:'').filter(Boolean).join(' · '))}
 function intel(w){
  if(w%6===0)return 'Boss • Rail + Cryo';
  if(G.mode!=='campaign'&&w>=4&&w%2===0)return 'Special enemies • shields / regeneration';
@@ -253,7 +258,7 @@ function controls(){
  s+=btn('Sell +'+refund(p),'sell()')
  }
  if(!G.wave)s+=btn('Move','relocate()');s+=btn('Close','clearPick()')
- }else s=btn('＋ Guns','chooseGun(-1)','on')+btn('Strike','G.aim=true;controls()','',G.cd>0||!G.active)+(level()>=5?btn('Rally','rally()','',!G.active||G.rallyUsed===G.wave):'')+'<span>'+(G.active?'Defending':intel(G.wave+1))+'</span>'+btn(G.active?'In combat':'Start wave '+(G.wave+1),'launch()','go',G.active);
+ }else s=btn('＋ Guns','chooseGun(-1)','on')+btn('Strike','G.aim=true;controls()','',G.cd>0||!G.active)+(level()>=5?btn('Rally','rally()','',!G.active||G.rallyUsed===G.wave):'')+'<span>'+(G.active?'Defending':intel(G.wave+1))+'</span>'+(!G.active?btn('Intel','wavePreview()'):'')+btn(G.active?'In combat':'Start wave '+(G.wave+1),'launch()','go',G.active);
  bar.innerHTML=s;hud()
 }
 function hud(){
@@ -340,7 +345,7 @@ function spawn(){
 function burst(q,size,color){if(data.lowFX&&size<100)return;G.fx.push({x:q.x,y:q.y,size,color,t:.38,life:.38})}
 function hurt(m,amount){const shield=Math.min(m.shield||0,amount);if(shield)m.shield-=shield;const dealt=Math.min(Math.max(0,m.hp),amount-shield);m.hp-=amount-shield;return dealt}
 function shoot(p,m){
- let k=p.k,[heavy,fast,utility]=ranks(p),dmg=guns[k][3]*power[heavy];
+ let k=p.k,[heavy,fast,utility]=ranks(p),dmg=guns[k][3]*power[heavy]*setBonus();
  if(!k)dmg*=1+(level()-1)*.03+stat(0)/100+data.skill[0]*.05;
  if(k===5&&m.k===4)dmg*=[1,1.4,1.9,2.6,3.5][utility];
  if(k===3&&perk(0)||k===5&&perk(3))dmg*=1.25;
