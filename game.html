@@ -26,16 +26,26 @@ dialog{background:#101f30;color:white;border:1px solid #426079;border-radius:14p
 @media(orientation:portrait){#battle{height:auto;min-height:100dvh}#field{flex:none;aspect-ratio:1100/510}footer{min-height:116px;align-content:center}}
 #stats{font-variant-numeric:tabular-nums}nav button,footer button{min-height:40px;min-width:44px}
 @media(max-height:510px){nav,footer{gap:4px}nav button,footer button{padding:5px 8px}nav b{display:none}#stats{font-size:12px}}
+.gunIcon{display:block;width:44px;height:44px;margin:auto;background-image:var(--art);background-size:220px auto;background-position-y:-146.667px}
+.icon1{background-position-x:-44px}.icon2{background-position-x:-88px}.icon3{background-position-x:-132px}.icon4{background-position-x:-176px}.icon5{background-position:0 -190.667px}
+.shop{padding:5px 12px}footer{font-variant-numeric:tabular-nums}
+@media(max-height:510px){footer button{font-size:12px}footer small{font-size:11px}.shop{padding:3px 7px}.gunIcon{float:left;margin-right:4px}}
+footer button.shop{border-bottom:3px solid #61dfc6}
+footer button.shop:disabled{border-bottom-color:#7b8492}
+@media(max-height:510px){footer button{padding:4px 6px}footer{gap:4px}}
 </style>
 <div id=app></div><dialog id=modal></dialog>
 <script>
 'use strict';
+const atlas=typeof Image==='undefined'?null:new Image();
+if(atlas)atlas.src='data:image/webp;base64,/*ART*/';
+if(atlas&&document.documentElement)document.documentElement.style.setProperty('--art','url('+atlas.src+')');
 const maps=/*MAPS*/null;
 // Round the road and use identical samples for rendering and enemy motion.
 for(const map of maps){
  const points=map[0],arc=[points[0]];
  for(let i=1;i<points.length-1;i++){
-  const b=points[i],toward=p=>p.map((v,k)=>b[k]+(v-b[k])*.19),a=toward(points[i-1]),c=toward(points[i+1]);
+  const b=points[i],toward=p=>p.map((v,k)=>b[k]+(v-b[k])*.40),a=toward(points[i-1]),c=toward(points[i+1]);
   for(let j=0;j<=8;j++){let t=j/8;arc.push(b.map((v,k)=>(1-t)**2*a[k]+2*t*(1-t)*v+t*t*c[k]))}
  }
  arc.push(points.at(-1));map[0]=arc
@@ -46,6 +56,8 @@ const worlds=[
  ['Prism','#ec99ff','#59428d','Shardveil','Crystal'],['Pelagos','#44ffe3','#15547a','Undertow','Ocean'],
  ['Neon IX','#ff69ac','#262050','Overdrive','City'],['Luna','#d4d9ff','#555c77','Moonfall','Lunar'],
  ['Mire','#ccff3d','#46532d','Venom','Toxic'],['Umbra','#947aff','#282042','Eclipse','Void']];
+const formations=['Patrol','Runner rush','Armour column','Medic escort','Swarm surge'];
+function formation(i,v){return v<4?0:(i*7+Math.floor(i/5)+v*3)%5}
 const slots=['Rifle','Suit','Core'], rarities=['Standard','Rare','Epic','Legendary'],colors=['#c3d6dd','#76cfff','#e49aff','#ffca62'];
 const guns=[['Commander',0,212,19,.51,'Rifle'],['Vulcan',85,161,9,.23,'Rapid'],['Arc',125,158,21,.82,'Chain'],['Siege',155,225,45,1.42,'Blast'],['Cryo',95,154,14,.64,'Slow'],['Rail',180,280,90,1.65,'Pierce armour']];
 const $=id=>document.getElementById(id), app=$('app'),modal=$('modal');
@@ -73,14 +85,14 @@ function home(){
  screen(`<div class=row><h2>Frontier chart</h2><strong class=gold>★ ${total()} / 120</strong>${campaignAction()}</div>
  <small>Clear four sectors to open the next planet. Hunt each world's signature drop at its last stronghold.</small>
  <div class=grid>${worlds.map(([n,c,,item,t],i)=>`<button class=world style="--sky:${c}" onclick="sector(${i})"><label>${String(i+1).padStart(2,"0")} · ${t}</label><b>${n}</b><small>${unlocked(i*4)?maps.slice(i*4,i*4+4).filter((_,j)=>data.stars[i*4+j]).length+' / 4 cleared':'Locked'}</small><small class=gold>◆ ${item}</small></button>`).join('')}</div>
- <details><summary>How to play</summary><p>Play landscape. Tap open ground, check the range ring and confirm your commander. Tap another spot to choose a tower. Drag to adjust the preview. Keep the entire base off the road. Tap a unit to upgrade. Use Strike on a cluster to chain explosions and earn bonus credits. Choose a specialisation at Mk 3. Runners move fast, armour resists fire and purple medics heal nearby enemies. Defend 12 waves.</p><p>Earn a star for survival, one for 15+ integrity and one for a perfect defence. First clears award extra scrap per star. Boss loot and XP are banked even on defeat. Return to Commander to equip gear or train.</p></details>`)
+ <details><summary>How to play</summary><p>Play landscape. Tap open ground, check the range ring and confirm your commander. Tap another spot to choose a tower. Drag to adjust the preview. Keep the entire base off the road. Tap a unit to upgrade. Use Strike on a cluster to chain explosions and earn bonus credits. Upgrade two paths per weapon. Take one to tier 4 and the other to tier 2. The third adds range with its special effect. Runners move fast, armour resists fire and purple medics heal nearby enemies. Defend 12 waves.</p><p>Earn a star for survival, one for 15+ integrity and one for a perfect defence. First clears award extra scrap per star. Boss loot and XP are banked even on defeat. Return to Commander to equip gear or train.</p></details>`)
 }
 function sector(w){
  page=w;let [n,c,,item]=worlds[w];
  screen(`<label>Planet ${w+1} / 10</label><h1 style="color:${c}">${n}</h1>
- <p>Bosses drop gear on waves 6 and 12. Clear Citadel for a guaranteed legendary <b>${item}</b> with a random slot and roll. Signature perk • ${perks[w]}.</p>
+ <p>Bosses drop gear on waves 6 and 12. Clear ${maps[w*4+3][2]} for a guaranteed legendary <b>${item}</b> with a random slot and roll. Signature perk • ${perks[w]}.</p>
  <div class=grid>${['Approach','Relay','Bastion','Citadel'].map((s,j)=>{
- let i=w*4+j;return `<button onclick="start(${i})" ${unlocked(i)?'':'disabled'}><svg viewBox="0 0 1100 510"><polyline points="${maps[i][0].map(p=>p.join(',')).join(' ')}" stroke="${c}" stroke-width="23" fill="none"/></svg>${i+1} · ${s}<small class=gold>${unlocked(i)?'★'.repeat(data.stars[i]||0)+'☆'.repeat(3-(data.stars[i]||0)):'Clear sector '+i}</small></button>`}).join('')}</div>
+ let i=w*4+j;return `<button onclick="start(${i})" ${unlocked(i)?'':'disabled'}><svg viewBox="0 0 1100 510"><polyline points="${maps[i][0].map(p=>p.join(',')).join(' ')}" stroke="${c}" stroke-width="23" fill="none"/></svg>${i+1} · ${maps[i][2]}<small>${s} · ${maps[i][3].toLocaleString()} units</small><small class=gold>${unlocked(i)?'★'.repeat(data.stars[i]||0)+'☆'.repeat(3-(data.stars[i]||0)):'Clear sector '+i}</small></button>`}).join('')}</div>
  <small>Stars awarded for survival, 15+ integrity and a perfect defence. Replay any cleared sector for fresh loot.</small>`)
 }
 function roll(w,guaranteed){
@@ -128,30 +140,73 @@ function state(i){
 function start(i){
  if(!unlocked(i))return;
  modal.close();app.scrollTop=0;G=state(i);sound(480);
- app.innerHTML=`<div id=battle><nav><b>${worlds[G.w][0]} ${i%4+1}</b><span id=stats></span>${btn(G.speed+'×','data.speed=G.speed=G.speed%3+1;save();this.textContent=G.speed+"×"'.replaceAll('"',"'"))}${btn('Auto off','toggleAuto(this)')}${btn('Pause','pauseGame()')}</nav><div id=field><canvas id=play width=1650 height=765></canvas><div id=note></div></div><footer id=bar></footer></div>`;
- ctx=$('play').getContext('2d');ctx.scale(1.5,1.5);terrain();$('play').onpointerdown=tap;$('play').onpointermove=drag;controls();draw()
+ app.innerHTML=`<div id=battle><nav><b>${maps[i][2]}</b><span id=stats></span>${btn(G.speed+'×','data.speed=G.speed=G.speed%3+1;save();this.textContent=G.speed+"×"'.replaceAll('"',"'"))}${btn('Auto off','toggleAuto(this)')}${btn('Pause','pauseGame()')}</nav><div id=field><canvas id=play width=1650 height=765></canvas><div id=note></div></div><footer id=bar></footer></div>`;
+ ctx=$('play').getContext('2d');ctx.setTransform(1.5,0,0,1.5,0,0);terrain();note(maps[i][2]);$('play').onpointerdown=tap;$('play').onpointermove=drag;controls();draw()
 }
 function note(s){if(!$('note'))return;$('note').textContent=s;G.until=G.time+3}
 function toggleAuto(el){
  G.auto=!G.auto;G.delay=4;el.textContent=G.auto?'Auto on':'Auto off';hud()
 }
 function autoAdvance(dt){
- if(!G.auto||G.active||G.paused||G.over||G.selected||G.draft||!G.wave||G.wave%6===5)return;
+ if(!G.auto||G.active||G.paused||G.over||G.selected||G.pick||G.draft||!G.wave||G.wave%6===5)return;
  if((G.delay-=dt)<=0)launch()
 }
 function pauseGame(){
  if(!G||G.over||G.paused)return;G.paused=true;
- modal.innerHTML=`<h2>Paused</h2><p>Auto waits four seconds between waves and stops before bosses. Selecting a unit or building holds the countdown.</p><p>${btn(data.sound?'Mute':'Enable sound','data.sound=!data.sound;save();refreshPause()')} ${btn(data.lowFX?'Full effects':'Reduced effects','data.lowFX=!data.lowFX;save();refreshPause()')}</p>${btn('Resume','G.paused=false;modal.close()','go')} ${btn('Retry','start(G.i)')} ${btn('Leave','sector(G.w)')}`;modal.showModal()
+ modal.innerHTML=`<h2>${maps[G.i][2]}</h2><p>Gun selection and upgrades freeze combat. Choose two paths, one up to tier 4 and the other up to tier 2. Each special path tier adds 4.5% base range. Auto waits four seconds between waves and stops before bosses. Selecting a unit or building holds the countdown.</p><p>${btn(data.sound?'Mute':'Enable sound','data.sound=!data.sound;save();refreshPause()')} ${btn(data.lowFX?'Full effects':'Reduced effects','data.lowFX=!data.lowFX;save();refreshPause()')}</p>${btn('Resume','G.paused=false;modal.close()','go')} ${btn('Retry','start(G.i)')} ${btn('Leave','sector(G.w)')}`;modal.showModal()
 }
 function refreshPause(){modal.close();G.paused=false;pauseGame()}
 modal.oncancel=e=>e.preventDefault();
 document.onvisibilitychange=()=>{if(document.hidden)pauseGame()};
-function range(p){return guns[p.k][2]*(p.k===1&&p.mod===2?1.4:1)*(1+.08*(p.l-1)+data.skill[1]*.01+(p.k?0:stat(1)/100))}
-function cost(p){return Math.round(guns[p.k][1]*p.l*.8)}
-const mods=[[],['Twin fire','Tracer rounds'],['Fork','Surge'],['Wide blast','Bunker buster'],['Deep freeze','Shatter'],['Boss hunter','Quick cycle']];
-const descriptions=[[],['+45% fire rate','+40% range'],['+3 jumps','+35% damage'],['+50% radius','+60% direct hit'],['75% slow','Double hit vs cold'],['Double vs boss','+35% fire rate']];
+const targeting=['First','Strong','Near','Medic'];
+const weaponPaths=[
+ [],
+ ['Shells','Drive','Ricochet',['+1 bounce','+2 bounces','+3 bounces','+4 bounces']],
+ ['Voltage','Pulse','Fork',['+1 jump','+2 jumps','+3 jumps','+4 jumps']],
+ ['Payload','Loader','Blast',['96 radius','112 radius','130 radius','155 radius']],
+ ['Shard','Cycler','Freeze',['55% slow','60% slow','70% slow','80% slow']],
+ ['Charge','Capacitor','Hunter',['+40% vs boss','+90% vs boss','+160% vs boss','+250% vs boss']]
+];
+const power=[1,1.45,2,2.85,4],rate=[1,1.3,1.65,2.15,2.85];
+const ranks=p=>p.ranks||[0,0,0];
+function range(p){return guns[p.k][2]*(1+.045*ranks(p)[2]+data.skill[1]*.01+(p.k?0:stat(1)/100))}
+function cost(p,j=0){return Math.round(guns[p.k][1]*[.44,.68,1.1,1.75][ranks(p)[j]]*[1,.86,.77][j])}
+function rule(p,j){
+ const r=ranks(p);
+ if(r[j]>=4)return 'Max';
+ if(!r[j]&&r.filter(Boolean).length>=2)return 'Two paths chosen';
+ if(r[j]===2&&r.some(x=>x>2))return 'Secondary cap';
+ return ''
+}
+function pathCard(p,j){
+ const r=ranks(p)[j],w=weaponPaths[p.k],lock=rule(p,j);
+ const desc=j===0?power[r+1]+'× damage':j===1?rate[r+1]+'× fire rate':w[3][r];
+ const tip=lock||desc;
+ return btn(w[j]+' '+r+'/4'+(lock?'':' · ◈ '+cost(p,j))+'<small>'+tip+'</small>',"upgrade("+j+")",r?'on':'',!!lock||G.cash<cost(p,j))
+}
+function chooseGun(k){
+ if(G.draft){G.draft.k=k}else G.pick=k;
+ controls()
+}
+function tray(){
+ return guns.slice(1).map(([name,price,,,,kind],j)=>btn('<span class="gunIcon icon'+(j+1)+'"></span>'+name+' '+price+'<small>'+kind+'</small>',"chooseGun("+(j+1)+")",'shop',G.cash<price)).join('')
+}
+function switchTarget(){
+ const p=G.selected;
+ if(p){p.target=((p.target||0)+1)%targeting.length;controls()}
+}
+function findTarget(p){
+ const r=range(p);let best=null;
+ for(let m of G.mobs){
+  if(m.hp<=0||dist(m,p)>r)continue;
+  if(!p.target)return m;
+  if(!best||p.target===1&&m.hp>best.hp||p.target===2&&dist(m,p)<dist(best,p)||p.target===3&&m.k===3&&best.k!==3)best=m
+ }
+ return best
+}
 function intel(w){
  if(w%6===0)return 'Boss • Rail + Cryo';
+ if(formation(G.i,w))return formations[formation(G.i,w)]+' · '+['','Cryo','Rail','Arc','Siege'][formation(G.i,w)];
  if(w>=5)return 'Medics • Arc or Siege';
  if(w>=3)return 'Armour • Rail';
  if(w===2)return 'Runners • Cryo';
@@ -168,40 +223,42 @@ function blocked(q,ignore=null){
  return ''
 }
 function preview(q,k,move=null){
- G.selected=null;G.draft={x:q.x,y:q.y,k,l:1,wait:0,angle:0,move};controls()
+ G.pick=null;G.selected=null;G.draft={k,l:1,wait:0,angle:0,...(move||{}),x:q.x,y:q.y,move};controls()
 }
 function relocate(){let p=G.selected;if(p&&!G.wave)preview(p,p.k,p)}
 function controls(){
  let p=G.selected,bar=$('bar'),s='';
  if(G.draft){
   const d=G.draft,why=blocked(d,d.move);
-  if(d.k<0)s=(why?'<small>'+why+'</small>':'')+guns.slice(1).map(([name,price,,,,kind],j)=>btn(name+' '+price+'<small>'+kind+'</small>',`G.draft.k=${j+1};controls()`,'',G.cash<price)).join('');
+  if(d.k<0)s=tray();
   else s=(why||guns[d.k][0]+' · '+Math.round(range(d))+' range')+btn(d.move?'Move':d.k?'Build '+guns[d.k][1]:'Deploy','build(G.draft.k)','go',!!why||(!d.move&&G.cash<guns[d.k][1]))+(d.k&&!d.move?btn('Change','G.draft.k=-1;controls()'):'');
   s+=btn('Cancel','clearPick()')
  }
+ else if(G.pick===-1)s=tray()+btn('Close','clearPick()');
+ else if(G.pick>0)s=guns[G.pick][0]+' · '+guns[G.pick][3]+' dmg · '+guns[G.pick][4]+'s · Tap terrain'+btn('Change','chooseGun(-1)')+btn('Cancel','clearPick()');
  else if(!G.hero)s='<strong>Tap open ground to deploy your commander</strong>';
  else if(G.aim)s='Strike kills explode • Tap a cluster '+btn('Cancel','clearPick()');
  else if(p){
- if(!p.k)s='Commander Lv '+level()+' · '+Math.round(range(p))+' range · Train between missions';
+ s='<div><b>'+guns[p.k][0]+'</b><small>'+Math.round(range(p))+' range · '+Math.round(p.damage||0)+' dealt</small></div>';
+ s+=btn('Aim · '+targeting[p.target||0],'switchTarget()');
+ if(!p.k)s+='Lv '+level();
  else {
- s=guns[p.k][0]+' Mk '+p.l+' ';
- if(p.l===1)s+=btn('Upgrade '+cost(p),'upgrade()','go',G.cash<cost(p));
- if(p.l===2)s+=mods[p.k].map((name,i)=>btn(name+' '+cost(p)+'<small>'+descriptions[p.k][i]+'</small>',"upgrade("+(i+1)+")",'',G.cash<cost(p))).join('');
- if(p.l===3)s+=mods[p.k][p.mod-1];
+ s+=[0,1,2].map(j=>pathCard(p,j)).join('');
  s+=btn('Sell +'+refund(p),'sell()')
  }
  if(!G.wave)s+=btn('Move','relocate()');s+=btn('Close','clearPick()')
- }else s=btn('Strike','G.aim=true;controls()','',G.cd>0||!G.active)+'<span>'+(G.active?'Tap ground to build':intel(G.wave+1))+'</span>'+btn(G.active?'In combat':'Start wave '+(G.wave+1),'launch()','go',G.active);
+ }else s=btn('＋ Guns','chooseGun(-1)','on')+btn('Strike','G.aim=true;controls()','',G.cd>0||!G.active)+'<span>'+(G.active?'Defending':intel(G.wave+1))+'</span>'+btn(G.active?'In combat':'Start wave '+(G.wave+1),'launch()','go',G.active);
  bar.innerHTML=s;hud()
 }
 function hud(){
  let s='♥ '+G.hp+'   ◈ '+G.cash+'   Wave '+G.wave+'/12'+(G.cd>0?'   ☄ '+Math.ceil(G.cd)+'s':'');
- if(G.active){
+ if(G.selected||G.draft||G.pick)s+=' · Planning';
+ else if(G.active){
   const boss=G.mobs.find(m=>m.k===4);s+=' · '+(G.count+G.mobs.length)+' left'+(boss?' · Boss '+Math.ceil(boss.hp/boss.max*100)+'%':'')
- }else if(G.auto&&G.wave&&!G.over)s+=G.wave%6===5?' · Boss ready':G.draft||G.selected?' · Held':' · '+Math.ceil(G.delay)+'s';
+ }else if(G.auto&&G.wave&&!G.over)s+=G.wave%6===5?' · Boss ready':G.draft||G.selected||G.pick?' · Held':' · '+Math.ceil(G.delay)+'s';
  if($('stats').textContent!==s)$('stats').textContent=s
 }
-function clearPick(){G.draft=null;G.selected=null;G.aim=false;controls()}
+function clearPick(){G.pick=null;G.draft=null;G.selected=null;G.aim=false;controls()}
 function build(k){
  const d=G.draft;
  if(!d||blocked(d,d.move)||!guns[k]||k!==d.k)return;
@@ -210,13 +267,20 @@ function build(k){
   Object.assign(d.move,{x:d.x,y:d.y})
  }else{
   if((!G.hero)!==(k===0)||G.cash<guns[k][1])return;
-  G.cash-=guns[k][1];G.units.push(d);if(!k)G.hero=d
+  G.cash-=guns[k][1];d.spent=guns[k][1];d.ranks=[0,0,0];G.units.push(d);if(!k)G.hero=d
  }
  sound(740);clearPick()
 }
-function refund(p){return Math.round(guns[p.k][1]*[0,1,1.8,3.4][p.l]*(G.wave?.7:1))}
+function refund(p){return Math.round(p.spent*(G.wave?.7:1))}
 function sell(){let p=G.selected;if(p?.k>0){G.cash+=refund(p);G.units.splice(G.units.indexOf(p),1);clearPick()}}
-function upgrade(mod=0){let p=G.selected;if(p?.l===2&&![1,2].includes(mod))return;if(p?.k>0&&p.l<3&&G.cash>=cost(p)){G.cash-=cost(p);p.l++;p.mod=mod;sound(880);clearPick()}}
+function upgrade(j=0){
+ const p=G.selected;
+ if(!p?.k||![0,1,2].includes(j)||rule(p,j)||G.cash<cost(p,j))return;
+ const price=cost(p,j);
+ G.cash-=price;p.spent+=price;p.ranks[j]++;p.l++;
+ if(p.ranks[j]>=3)p.mod=j+1;
+ sound(620+p.l*60);controls()
+}
 function locationOnMap(e){
  let b=e.target.getBoundingClientRect(),r=Math.min(b.width/1100,b.height/510),q={x:(e.clientX-b.left-b.width/2)/r+550,y:(e.clientY-b.top-b.height/2)/r+255};
  return q
@@ -241,43 +305,64 @@ function tap(e){
  if(cascade.length>1){let reward=Math.min(30,cascade.length*2);G.cash+=reward;note('Chain ×'+cascade.length+'  •  +'+reward+' credits')}
  G.cd=26-(perk(9)?4:0)-data.skill[2]*.5;burst(q,radius,'#ffcd65');sound(95,.5);clearPick();return
  }
+ if(G.pick>0)return preview(q,G.pick);
  if(G.draft)return preview(q,G.draft.k,G.draft.move);
  G.selected=G.units.find(p=>dist(q,p)<45)||null;
  if(G.selected)controls();else preview(q,G.hero?-1:0)
 }
+function countWave(v){return 8+2*v+(formation(G.i,v)===4?6:0)}
+function enemyType(v,n){
+ if(n===1&&v%6===0)return 4;
+ const f=formation(G.i,v);
+ if(f===1&&n%5<3)return 1;
+ if(f===2&&n%3===0)return 2;
+ if(f===3&&n%5===0)return 3;
+ return v>=5&&n%8===0?3:v>=3&&n%4===0?2:v>=2&&n%3===0?1:0
+}
 function launch(){
- if(!G.hero||G.active||G.over||G.draft||G.paused)return;
- G.active=true;G.wave++;G.count=8+G.wave*2;G.spawn=0;G.heal=1;controls();sound(310);
+ if(!G.hero||G.active||G.over||G.draft||G.pick||G.paused)return;
+ G.active=true;G.wave++;G.count=countWave(G.wave);G.spawn=0;G.heal=1;controls();sound(310);
  note(G.wave%6===0?'Boss wave • Gear drop':G.wave===2?'Runners incoming':G.wave===3?'Armour • Rail ignores plating':G.wave===5?'Purple medics heal their swarm':'Wave '+G.wave)
 }
 function spawn(){
- let n=G.count--,v=G.wave,k=n===1&&v%6===0?4:v>=5&&n%8===0?3:v>=3&&n%4===0?2:v>=2&&n%3===0?1:0;
- let hp=(36+v*8+v*v*1.12)*(1+G.i*.024)*[1,.68,2,1.3,5.7][k];
+ let n=G.count--,v=G.wave,k=enemyType(v,n);
+ let hp=(36+v*8+v*v*1.12)*(1+G.i*.032)*[1,.68,2,1.3,5.7][k];
  G.mobs.push({x:0,y:255,k,d:0,hp,max:hp,speed:[72,129,53,66,44][k]+v,slow:0,freeze:0,angle:0});
- G.spawn=.8-v*.029
+ G.spawn=(.8-v*.029)*(formation(G.i,v)===4?.64:1)
 }
 function burst(q,size,color){if(data.lowFX&&size<100)return;G.fx.push({x:q.x,y:q.y,size,color,t:.38,life:.38})}
 function shoot(p,m){
- let k=p.k,dmg=guns[k][3]*[0,1,2,3.95][p.l];
+ let k=p.k,[heavy,fast,utility]=ranks(p),dmg=guns[k][3]*power[heavy];
  if(!k)dmg*=1+(level()-1)*.03+stat(0)/100+data.skill[0]*.05;
- if(k===2&&p.mod===2)dmg*=1.35;
- if(k===5&&p.mod===1&&m.k===4)dmg*=2;
- if(k===4&&p.mod===2&&m.slow>0)dmg*=2;
+ if(k===5&&m.k===4)dmg*=[1,1.4,1.9,2.6,3.5][utility];
  if(k===3&&perk(0)||k===5&&perk(3))dmg*=1.25;
  if(k===1&&perk(6)||!k&&perk(7))dmg*=1.3;
- p.angle=Math.atan2(m.y-p.y+18,m.x-p.x);p.wait=guns[k][4]/G.haste/(k===1&&p.mod===1?1.45:k===5&&p.mod===2?1.35:1);
+ p.shot=G.time;p.angle=Math.atan2(m.y-p.y+18,m.x-p.x);p.wait=guns[k][4]/G.haste/rate[fast];
  let color=['#8bffce','#ffd56a','#64edff','#ff8842','#bbfaff','#ff99f1'][k];
  function hit(a,b,scale){
- b.hp-=dmg*scale*(b.k===2&&b.hp>b.max*.5&&k!==5?(perk(8)?.83:.66):1);
+ const before=b.hp; b.hp-=dmg*scale*(b.k===2&&b.hp>b.max*.5&&k!==5?(perk(8)?.83:.66):1);
+ p.damage=(p.damage||0)+Math.max(0,before-Math.max(0,b.hp));
  if(k===4)b.slow=2+(perk(1)?1:0);
  G.fx.push({x:a.x,y:a.y-(a===p?32:8),u:b.x,v:b.y-8,t:.13,life:.13,color})
  }
- hit(p,m,k===3&&p.mod===2?1.6:1);
- if(k===2){let from=m,seen=[m];for(let j=0;j<(perk(2)?4:3)+(p.mod===1?3:0);j++){
- let next=G.mobs.find(b=>b.hp>0&&!seen.includes(b)&&dist(b,from)<117);
- if(!next)break;hit(from,next,.72);seen.push(next);from=next}}
- if(k===3){let radius=p.mod===1?122:81;burst(m,radius,color);for(let b of G.mobs)if(b!==m&&dist(b,m)<radius)b.hp-=dmg*.76}
- if(k===4)for(let b of G.mobs)if(dist(b,m)<72){b.slow=Math.max(b.slow,1.6+(perk(1)?1:0));if(p.mod===1)b.freeze=1.6}
+ hit(p,m,1);
+ if(k===2||k===1&&utility){
+  let from=m,seen=[m],hops=utility+(k===2?(perk(2)?4:3):0);
+  for(let j=0;j<hops;j++){
+   let next=G.mobs.find(b=>b.hp>0&&!seen.includes(b)&&dist(b,from)<117);
+   if(!next)break;hit(from,next,k===1?.56:.72);seen.push(next);from=next
+  }
+ }
+ if(k===3){
+  let radius=[81,96,112,130,155][utility];burst(m,radius,color);
+  for(let b of G.mobs)if(b!==m&&b.hp>0&&dist(b,m)<radius){
+   p.damage+=Math.min(b.hp,dmg*.76);b.hp-=dmg*.76
+  }
+ }
+ if(k===4)for(let b of G.mobs)if(dist(b,m)<72){
+  if(b.slow<=0)b.chill=0;
+  b.slow=Math.max(b.slow,1.6+(perk(1)?1:0));b.chill=Math.max(b.chill||0,[.50,.55,.60,.70,.80][utility])
+ }
 }
 function finish(win){
  G.over=true;let stars=win?1+Number(G.hp>=15)+Number(G.hp===20):0,extra=Math.max(0,stars-(data.stars[G.i]||0))*7;
@@ -294,8 +379,10 @@ function step(dt){
  let heal=(G.heal-=dt)<=0;if(heal)G.heal=1;
  for(let m of G.mobs){
  if(m.hp<=0)continue;
- m.d+=dt*m.speed*((m.slow-=dt)>0?((m.freeze-=dt)>0?.25:.5):1);
- let a=G.road.find(a=>m.d<a.end);
+ m.d+=dt*m.speed*((m.slow-=dt)>0?(1-(m.chill||.5)):1);
+ m.segment??=0;
+ while(m.segment<G.road.length&&m.d>=G.road[m.segment].end)m.segment++;
+ let a=G.road[m.segment];
  if(!a){m.leak=true;G.hp-=m.k===4?20:m.k===2?3:1;continue}
  m.x=a.x+a.dx*(m.d-a.start);m.y=a.y+a.dy*(m.d-a.start);m.angle=Math.atan2(a.dy,a.dx);
  if(heal&&m.k===3)for(let b of G.mobs)if(b.hp>0&&dist(m,b)<115)b.hp=Math.min(b.max,b.hp+b.max*.045)
@@ -304,13 +391,13 @@ function step(dt){
  if(G.hp<=0){G.hp=0;finish(false);return}
  G.mobs.sort((a,b)=>b.d-a.d);
  for(let p of G.units)if(p.k>=0&&(p.wait-=dt)<=0){
- let m=G.mobs.find(m=>m.hp>0&&dist(m,p)<=range(p));if(m)shoot(p,m)
+ let m=findTarget(p);if(m)shoot(p,m)
  }
  G.mobs=G.mobs.filter(m=>{
  if(m.hp>0)return true;
  if(G.time>(G.lastPop||0)){sound(340+(G.xp%7)*55,.055);G.lastPop=G.time+.12}
  let xp=m.k===4?50:2;G.xp+=xp;data.xp+=xp;G.cash+=m.k===4?50:4;if(G.selected||G.draft){
-  const p=G.draft||G.selected,prices=G.draft?guns.slice(1).map(g=>g[1]):p.k>0?[cost(p)]:[];
+  const p=G.draft||G.selected,prices=G.draft?guns.slice(1).map(g=>g[1]):p.k>0?[0,1,2].map(j=>cost(p,j)):[];
   if(prices.some(v=>G.cash>=v&&G.cash-(m.k===4?50:4)<v))controls()
  }burst(m,23,'#ffb077');
  if(m.k===4){let g=roll(G.w,G.i%4===3&&G.wave===12);G.drops.push(g);save();note(rarities[g.q]+' '+slots[g.s]+' recovered');sound(1100,.4)}
@@ -343,32 +430,44 @@ function terrain(){
  for(let i=0;i<15;i++){
  let x=rnd()*1100,y=rnd()*510;glow(x,y,100+rnd()*160,i%2?'#050e22ac':a+'33')
  }
- for(let i=0;i<10;i++){
- let x=rnd()*1100,y=i%2?0:510,crack=[[x,y]];
- for(let k=0;k<12;k++)crack.push([x+=rnd()*54-24,y+=(i%2?1:-1)*rnd()*29]);
- line(crack,'#08071499',27);line(crack,a+'44',14);line(crack,a,4);line(crack,'#fff6cf',1);
- for(let [u,v] of crack)glow(u,v,35,a+'5a')
- }
- for(let i=0;i<185;i++){
- let x=rnd()*1100,y=rnd()*540,r=rnd()*22+5;
-
- oval(x+5,y+5,r*1.25,r*.6,'#05091e60');
- ctx.save();ctx.translate(x,y);ctx.scale(r/20,r/20);ctx.rotate((rnd()-.5)*.55);
- if([2,8].includes(G.w)){
- for(let j=-2;j<3;j++)line([[0,0],[j*9-6,-14],[j*11,-38+Math.abs(j)*10],[j*8+5,-16]],j%2?a+'aa':'#103d33',0,true)
- }else if([4,9,1].includes(G.w)){
- line([[-11,0],[-14,-21],[-2,-45],[11,-20],[8,0]],a,0,true);line([[-3,-44],[11,-20],[8,0],[0,-4]],'#27245a88',0,true)
- }else if([5,6].includes(G.w)){
- box(-15,-35,30,35,'#101929');box(-15,-35,30,7,'#607588');for(let j=0;j<3;j++)box(-11,-23+j*7,15,2,a)
- }else{
- line([[-20,-6],[-10,-21],[12,-18],[21,-5],[19,6],[0,11],[-18,5]],'#161829aa',0,true);
- line([[-20,-6],[-10,-21],[12,-18],[21,-5],[0,0]],'#ffffff31',0,true);
- line([[-20,-6],[-10,-21],[12,-18]],a+'77',2)
- }ctx.restore()
- }
  ctx.lineJoin=ctx.lineCap='round';
- for(let [width,col] of [[89,'#070f1d99'],[79,base],[73,'#101926'],[69,'#8793a0'],[65,base],[64,'#ffffff39']])line(path,col,width);
- ctx.setLineDash([4,34]);line(path,'#13122125',60);ctx.setLineDash([]);
+ // Mineral seams, sand ripples, reef currents and station deck panels.
+ const style=G.w;
+ if([0,1,4,9].includes(style))for(let j=0;j<8;j++){
+  let x=rnd()*1100,y=j%2?0:510,pts=[[x,y]];
+  for(let k=0;k<12;k++)pts.push([x+=rnd()*62-31,y+=(j%2?1:-1)*rnd()*26]);
+  line(pts,'#07091784',19);line(pts,a+'7e',9);line(pts,a,4);line(pts,'#fff1c1',1.5);
+  for(let [u,v] of pts)glow(u,v,36,a+'42')
+ }
+ if([3,5].includes(style))for(let j=0;j<66;j++){
+  let x=rnd()*1100,y=rnd()*510;
+  for(let k=0;k<6;k++)line(Array.from({length:20},(_,t)=>[x+t*6,y+k*6+7*Math.sin(t*.32+k*.17)]),'#ffffff1c',2)
+ }
+ if(style===6)for(let x=0;x<1100;x+=88)for(let y=0;y<510;y+=76){
+  box(x,y,86,74,'#0711238c');box(x+3,y+4,75,2,'#ffffff24');
+  if(rnd()<.36){box(x+9,y+67,34,2,a);glow(x+26,y+67,26,a+'45')}
+ }
+ if([2,8,7].includes(style))for(let j=0;j<95;j++){
+  let x=rnd()*1100,y=rnd()*510,r=rnd()*37+8;
+  oval(x,y,r,r*.68,'#08131f52','#ffffff20',2);
+  if(style!==7)for(let k=0;k<9;k++){
+   let t=rnd()*6.28,u=x+Math.cos(t)*r*.65,v=y+Math.sin(t)*r*.5;
+   line([[u-6,v],[u+rnd()*20-10,v-rnd()*20],[u+5,v]],rnd()<.5?a+'85':'#0a382d',0,true)
+  }
+ }
+ for(let j=0;j<480;j++){
+  let x=rnd()*1100,y=rnd()*510,r=rnd()**3*10+1;
+  oval(x+3,y+3,r*1.2,r*.62,'#05041570');
+  line([[x-r,y],[x-r*.4,y-r*.7],[x+r*.6,y-r*.5],[x+r,y],[x,y+r*.6]],'#12172c99',0,true);
+  line([[x-r,y],[x-r*.4,y-r*.7],[x+r*.6,y-r*.5],[x,y+r*.13]],'#ffffff38',0,true)
+ }
+ const road=['#957463','#8cabc6','#98835e','#c49264','#847499','#4a7383','#38354e','#767787','#7d7551','#574c75'][style];
+ for(let [width,col] of [[87,'#030d1988'],[79,'#141928'],[74,'#a8a5a7'],[71,'#252332'],[64,road],[53,'#ffebca16']])line(path,col,width);
+ ctx.setLineDash([3,16]);line(path,'#11182234',64);ctx.setLineDash([]);
+ for(let m of [-1,1]){
+  let track=G.road.map(r=>[r.x-m*r.dy*16,r.y+m*r.dx*16]);
+  line(track,'#130f2128',6);line(track,'#ffefcd25',1)
+ }
  for(let d=80;d<G.length-70;d+=130){
  let z=G.road.find(r=>d<r.end);
  ctx.save();ctx.translate(z.x+(d-z.start)*z.dx,z.y+(d-z.start)*z.dy);ctx.rotate(Math.atan2(z.dy,z.dx));
@@ -388,6 +487,19 @@ function terrain(){
 function unit(p){
  let a=worlds[G.w][1],c=['#79ffd4','#ffbf55','#4cdfff','#ff835d','#b7fcff','#ff89ea'][p.k];
  ctx.save();ctx.translate(p.x,p.y);
+ if(atlas?.width){
+  const k=p.k,flip=Math.cos(p.angle)<0?-1:1,boost=p.l||1;
+  const size=Math.min(110+boost*2,(p.y+28)*1.18);
+  oval(1,4,40,25,'#080e1a99',p.mod===1?'#ffcb63':p.mod===2?'#bc88ff':p.mod===3?'#7dffce':a,3);
+  ctx.save();ctx.scale(flip,1);
+  const recoil=Math.max(0,1-(G.time-(p.shot??-1))*7);
+  ctx.drawImage(atlas,k%5*180,600+Math.floor(k/5)*180,180,180,-size*[.48,.44,.5,.43,.45,.32][k]-recoil*3,-size*.73,size,size);
+  if(recoil>0)glow(k===2||k===4?0:39,-42,22*recoil,c+'c7');
+  ctx.restore();
+  if(k)for(let j=0;j<boost;j++)box(10*j-5*boost,22,8,5,c);
+  else line([[-10,21],[0,27],[10,21]],c,4);
+  ctx.restore();return
+ }
  oval(0,0,38,26,'#172031',c,3);
  glow(0,-16,59,c+'66');
  for(let j=-2;j<=2;j++){ctx.save();ctx.translate(j*14,18-j*j*2);box(-4,0,8,4,c);ctx.restore()}
@@ -425,18 +537,36 @@ function bug(m){
  let s=[1,.81,1.28,1,1.75][m.k],c=m.slow>0?'#71ffff':['#f65243','#ff9d36','#b67868','#dc70ff','#ff324d'][m.k];
  ctx.save();ctx.translate(m.x,m.y);ctx.scale(s,s);
  oval(3,3,21,11,'#080a1666');ctx.translate(0,-7);ctx.rotate(m.angle);
+ if(atlas?.width){
+  const id=m.k===2&&m.hp<=m.max*.5?5:m.k;
+  if(m.slow>0)oval(0,0,23,20,'#46dcff70','#8dfaff',2);
+  ctx.rotate(Math.sin(m.d/5)*.055);
+  ctx.drawImage(atlas,id*128,960,128,128,-23,-23,46,46)
+ }else{
  for(let j=-1;j<=1;j++)for(let h of [-1,1])line([[j*8,0],[j*11,h*13],[j*12+Math.sin(m.d/6+j)*4,h*17]],'#171120',3);
  if(m.k===1)line([[-20,-6],[-12,0],[-20,6]],'#fff0ab',4);
  oval(11,0,10,9,'#240e1e');oval(-3,0,16,12,c,'#230e21',3);line([[-15,0],[9,0]],'#481e2b',2);
  line([[-8,-10],[-4,0],[-8,10]],worlds[G.w][1],3);
  oval(-6,-5,7,3,'#ffffff55');for(let h of [-1,1]){oval(16,h*4,2,2,'#fff');if(m.k===4||m.k===2)line([[13,h*8],[23,h*12],[28,h*5]],worlds[G.w][1],3)}
- if(m.k===2&&m.hp>m.max*.5){box(-10,-8,14,16,'#3e485d');box(-8,-7,3,14,'#c8d5e0')}
+ if(m.k===2&&m.hp>m.max*.5){box(-10,-8,14,16,'#3e485d');box(-8,-7,3,14,'#c8d5e0')}}
  ctx.restore();
  if(m.k===3){box(m.x-7,m.y-10,14,4,'white');box(m.x-2,m.y-15,4,14,'white')}
  box(m.x-16,m.y-26*s,32,4,'#1c1122');box(m.x-16,m.y-26*s,32*m.hp/m.max,4,c)
 }
+function scenery(){
+ if(!atlas||!atlas.width)return;
+ for(let [x,y,id,width] of maps[G.i][4]){
+  const overlaps=p=>Math.hypot(p.x-x,p.y-y)<width*.46+36;
+  if(G.units.some(overlaps))continue;
+  if(G.draft&&overlaps(G.draft))ctx.globalAlpha=.22;
+  let h=width*5/6;
+  oval(x+4,y+h*.29,width*.45,h*.19,'#04091d77');
+  ctx.drawImage(atlas,(id%5)*180,Math.floor(id/5)*150,180,150,x-width/2,y-h/2,width,h);
+  ctx.globalAlpha=1
+ }
+}
 function draw(){
- ctx.drawImage(bg,0,0,1100,510);
+ ctx.drawImage(bg,0,0,1100,510);scenery();
  if(!data.lowFX)for(let i=1;i<=48;i++){
  let x=(i*737+G.time*8)%1100,y=510-(i*397+G.time*(13+i%11))%510;
  ctx.globalAlpha=.5+.35*Math.sin(G.time*2+i);box(x,y,i%3+1,3,worlds[G.w][1])
@@ -445,7 +575,13 @@ function draw(){
  const d=G.draft||G.selected;
  if(d){
   let why=blocked(d,d.move||d),c=why?'#ff655e':'#8effd6';
-  if(d.k>=0)oval(d.x,d.y,range(d),range(d),c+'22',c);
+  if(d.k>=0){
+   const r=range(d);oval(d.x,d.y,r,r,c+'22',c);
+   if(!why){
+    ctx.save();ctx.beginPath();ctx.ellipse(d.x,d.y,r,r,0,0,Math.PI*2);ctx.clip();
+    line(maps[G.i][0],'#79ffc67a',9);ctx.restore()
+   }
+  }
   oval(d.x,d.y,38,38,c+'44',c,4)
  }
  for(let p of G.units)if(p!==G.draft?.move){
@@ -463,7 +599,7 @@ function draw(){
 let last=performance.now();
 function frame(now){
  if(G&&!G.paused&&!G.over){
- let elapsed=Math.max(0,Math.min(.12,(now-last)/1000));autoAdvance(elapsed);let dt=elapsed*G.speed;
+ let elapsed=Math.max(0,Math.min(.12,(now-last)/1000));autoAdvance(elapsed);let dt=G.draft||G.pick||G.selected?0:elapsed*G.speed;
  while(dt>0&&!G.over){step(Math.min(dt,1/60));dt-=1/60}
  draw()
  }
