@@ -82,8 +82,8 @@ function campaignAction(){
  return i<0?'<strong>Campaign cleared</strong>':btn((i?'Continue':'Start')+' · '+worlds[i>>2][0]+' '+(i%4+1),'start('+i+')','go')
 }
 function home(){
- screen(`<div class=row><h2>Frontier chart</h2><strong class=gold>★ ${total()} / 120</strong>${campaignAction()}</div>
- <small>Clear four sectors to open the next planet. Hunt each world's signature drop at its last stronghold.</small>
+ screen(`<div class=row><h2>Frontier chart</h2><strong class=gold>★ ${total()} / 120</strong>${campaignAction()}${btn('Survival','start(0,\'endless\')')}${btn('Hardcore','start(0,\'challenge\')')}</div>
+ <small>Survival best: wave ${data.survivalBest||0} · Hardcore clears: ${Object.keys(data.challengeWins||{}).length}</small><small>Clear four sectors to open the next planet. Hunt each world's signature drop at its last stronghold.</small>
  <div class=grid>${worlds.map(([n,c,,item,t],i)=>`<button class=world style="--sky:${c}" onclick="sector(${i})"><label>${String(i+1).padStart(2,"0")} · ${t}</label><b>${n}</b><small>${unlocked(i*4)?maps.slice(i*4,i*4+4).filter((_,j)=>data.stars[i*4+j]).length+' / 4 cleared':'Locked'}</small><small class=gold>◆ ${item}</small></button>`).join('')}</div>
  <details><summary>How to play</summary><p>Play landscape. Tap open ground, check the range ring and confirm your commander. Tap another spot to choose a tower. Drag to adjust the preview. Keep the entire base off the road. Tap a unit to upgrade. Use Strike on a cluster to chain explosions and earn bonus credits. Upgrade two paths per weapon. Take one to tier 4 and the other to tier 2. The third adds range with its special effect. Runners move fast, armour resists fire and purple medics heal nearby enemies. Defend 12 waves.</p><p>Earn a star for survival, one for 15+ integrity and one for a perfect defence. First clears award extra scrap per star. Boss loot and XP are banked even on defeat. Return to Commander to equip gear or train.</p></details>`)
 }
@@ -139,9 +139,9 @@ function state(i){
  }
  return {i,w:i>>2,road,length,units:[],draft:null,hero:null,selected:null,hp:20,cash:340+(perk(5)?75:0),wave:0,active:false,mobs:[],fx:[],drops:[],time:0,cd:0,speed:data.speed||1,auto:false,delay:0,xp:0,paused:false,aim:false,over:false,haste:1+.05*slots.filter((_,s)=>equipped(s)?.q===3).length}
 }
-function start(i){
+function start(i,mode='campaign'){
  if(!unlocked(i))return;
- modal.close();app.scrollTop=0;G=state(i);sound(480);
+ modal.close();app.scrollTop=0;G=state(i);G.mode=mode;G.maxWave=mode==='endless'?Infinity:12;G.challenge=mode==='challenge';if(G.challenge)G.hp=10;sound(480);
  app.innerHTML=`<div id=battle><nav><b>${maps[i][2]}</b><span id=stats></span>${btn(G.speed+'×','data.speed=G.speed=G.speed%3+1;save();this.textContent=G.speed+"×"'.replaceAll('"',"'"))}${btn('Auto off','toggleAuto(this)')}${btn('Pause','pauseGame()')}</nav><div id=field><canvas id=play width=1650 height=765></canvas><div id=note></div></div><footer id=bar></footer></div>`;
  ctx=$('play').getContext('2d');ctx.setTransform(1.5,0,0,1.5,0,0);terrain();note(maps[i][2]);$('play').onpointerdown=tap;$('play').onpointermove=drag;controls();draw()
 }
@@ -155,7 +155,7 @@ function autoAdvance(dt){
 }
 function pauseGame(){
  if(!G||G.over||G.paused)return;G.paused=true;
- modal.innerHTML=`<h2>${maps[G.i][2]}</h2><p>Gun selection and upgrades freeze combat. Choose two paths, one up to tier 4 and the other up to tier 2. Each special path tier adds 4.5% base range. Auto waits four seconds between waves and stops before bosses. Selecting a unit or building holds the countdown.</p><p>${btn(data.sound?'Mute':'Enable sound','data.sound=!data.sound;save();refreshPause()')} ${btn(data.lowFX?'Full effects':'Reduced effects','data.lowFX=!data.lowFX;save();refreshPause()')}</p>${btn('Resume','G.paused=false;modal.close()','go')} ${btn('Retry','start(G.i)')} ${btn('Leave','sector(G.w)')}`;modal.showModal()
+ modal.innerHTML=`<h2>${maps[G.i][2]}</h2><p>Gun selection and upgrades freeze combat. Choose two paths, one up to tier 4 and the other up to tier 2. Each special path tier adds 4.5% base range. Auto waits four seconds between waves and stops before bosses. Selecting a unit or building holds the countdown.</p><p>${btn(data.sound?'Mute':'Enable sound','data.sound=!data.sound;save();refreshPause()')} ${btn(data.lowFX?'Full effects':'Reduced effects','data.lowFX=!data.lowFX;save();refreshPause()')}</p>${btn('Resume','G.paused=false;modal.close()','go')} ${btn('Retry',`start(G.i,'${G.mode||'campaign'}')`)} ${btn('Leave','sector(G.w)')}`;modal.showModal()
 }
 function refreshPause(){modal.close();G.paused=false;pauseGame()}
 modal.oncancel=e=>e.preventDefault();
@@ -253,7 +253,7 @@ function controls(){
  bar.innerHTML=s;hud()
 }
 function hud(){
- let s='♥ '+G.hp+'   ◈ '+G.cash+'   Wave '+G.wave+'/12'+(G.cd>0?'   ☄ '+Math.ceil(G.cd)+'s':'');
+ let s='♥ '+G.hp+'   ◈ '+G.cash+'   Wave '+G.wave+(G.mode==='endless'?' / ∞':'/12')+(G.cd>0?'   ☄ '+Math.ceil(G.cd)+'s':'');
  if(G.selected||G.draft||G.pick)s+=' · Planning';
  else if(G.active){
   const boss=G.mobs.find(m=>m.k===4);s+=' · '+(G.count+G.mobs.length)+' left'+(boss?' · Boss '+Math.ceil(boss.hp/boss.max*100)+'%':'')
@@ -313,7 +313,7 @@ function tap(e){
  G.selected=G.units.find(p=>dist(q,p)<45)||null;
  if(G.selected)controls();else preview(q,G.hero?-1:0)
 }
-function countWave(v){return 8+2*v+(formation(G.i,v)===4?6:0)}
+function countWave(v){return Math.min(100,8+2*v)+(formation(G.i,v)===4?6:0)}
 function enemyType(v,n){
  if(n===1&&v%6===0)return 4;
  const f=formation(G.i,v);
@@ -331,7 +331,7 @@ function spawn(){
  let n=G.count--,v=G.wave,k=enemyType(v,n);
  let hp=(36+v*8+v*v*1.12)*(1+G.i*.032)*[1,.68,2,1.3,5.7][k];
  G.mobs.push({x:0,y:255,k,d:0,hp,max:hp,speed:[72,129,53,66,44][k]+v,slow:0,freeze:0,angle:0});
- G.spawn=(.8-v*.029)*(formation(G.i,v)===4?.64:1)
+ G.spawn=Math.max(.12,.8-v*.029)*(formation(G.i,v)===4?.64:1)
 }
 function burst(q,size,color){if(data.lowFX&&size<100)return;G.fx.push({x:q.x,y:q.y,size,color,t:.38,life:.38})}
 function shoot(p,m){
@@ -369,8 +369,8 @@ function shoot(p,m){
 }
 function finish(win){
  G.over=true;data.records??={};const record=data.records[G.i]??={wins:0,bestHP:0,bestWave:0};record.bestWave=Math.max(record.bestWave,G.wave);if(win){record.wins++;record.bestHP=Math.max(record.bestHP,G.hp)};let stars=win?1+Number(G.hp>=15)+Number(G.hp===20):0,extra=Math.max(0,stars-(data.stars[G.i]||0))*7;
- data.stars[G.i]=Math.max(stars,data.stars[G.i]||0);data.scrap+=extra;save();sound(win?950:110,.6);
- modal.innerHTML=`<label>${worlds[G.w][0]} • Sector ${G.i+1}</label><h2>${win?(G.i===39?'Frontier secured':'Sector secured'):'Reactor lost'}</h2><h2 class=gold>${'★'.repeat(stars)}</h2><p>+${G.xp} XP · +${extra} scrap</p><p>Wave ${G.wave}/12 · ${G.hp}/20 integrity · ${G.units.length} units deployed</p>${G.drops.map(gearText).join('')}<p>${win&&G.i<39?btn('Next sector','start(G.i+1)','go'):''} ${btn('Retry','start(G.i)')} ${btn('Gear','locker()')} ${btn('Chart','home()')}</p>${volatile?'Session only • storage unavailable':''}`;modal.showModal()
+ if(G.mode==='endless'){data.survivalBest=Math.max(data.survivalBest||0,G.wave);extra=0}else if(G.challenge){data.challengeWins??={};extra=win&&!data.challengeWins[G.i]?25:0;if(win)data.challengeWins[G.i]=true}else data.stars[G.i]=Math.max(stars,data.stars[G.i]||0);data.scrap+=extra;save();sound(win?950:110,.6);
+ modal.innerHTML=`<label>${worlds[G.w][0]} • Sector ${G.i+1}</label><h2>${win?(G.i===39?'Frontier secured':'Sector secured'):'Reactor lost'}</h2><h2 class=gold>${'★'.repeat(stars)}</h2><p>+${G.xp} XP · +${extra} scrap</p><p>Wave ${G.wave}/12 · ${G.hp}/20 integrity · ${G.units.length} units deployed</p>${G.drops.map(gearText).join('')}<p>${win&&G.mode==='campaign'&&G.i<39?btn('Next sector','start(G.i+1)','go'):''} ${btn('Retry',`start(G.i,'${G.mode||'campaign'}')`)} ${btn('Gear','locker()')} ${btn('Chart','home()')}</p>${volatile?'Session only • storage unavailable':''}`;modal.showModal()
 }
 function step(dt){
  G.time+=dt;
@@ -403,12 +403,12 @@ function step(dt){
   const p=G.draft||G.selected,prices=G.draft?guns.slice(1).map(g=>g[1]):p.k>0?[0,1,2].map(j=>cost(p,j)):[];
   if(prices.some(v=>G.cash>=v&&G.cash-(m.k===4?50:4)<v))controls()
  }burst(m,23,'#ffb077');
- if(m.k===4){let g=roll(G.w,G.i%4===3&&G.wave===12);G.drops.push(g);save();note(rarities[g.q]+' '+slots[g.s]+' recovered');sound(1100,.4)}
+ if(m.k===4){let g=roll(G.w,G.mode!=='endless'&&G.i%4===3&&G.wave===12);G.drops.push(g);save();note(rarities[g.q]+' '+slots[g.s]+' recovered');sound(1100,.4)}
  return false
  });
  if(!G.mobs.length&&!G.count){
  G.active=false;G.delay=4;G.cash+=60;G.aim=false;G.selected=null;save();
- if(G.wave===12)finish(true);else controls()
+ if(G.wave===12&&G.mode!=='endless')finish(true);else controls()
  }
 }
 function oval(x,y,w,h,c,stroke,width=2){
