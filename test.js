@@ -17,7 +17,7 @@ function test(){
  press({x:0,y:255});build(0);assert(!G.hero);
  press(a);build(0);assert.equal(G.hero,G.units[0]);
  press(a);relocate();press(b);build(0);assert(dist(G.hero,b)<1);
- press(a);G.draft.k=1;build(1);assert.equal(G.cash,255);
+ press(a);chooseGun(1);build(1);assert.equal(G.cash,255);
  press(a);upgrade();assert.equal(G.units[1].l,2);
  press(a);sell();assert.equal(G.units.length,1);assert.equal(G.cash,340);
  const autoButton={};toggleAuto(autoButton);G.wave=5;autoAdvance(8);assert(!G.active);
@@ -26,16 +26,36 @@ function test(){
  while(!G.over)fight();
  assert(G.hp<=0);
  start(0);assert.equal(G.hp,20);
+ for(let k=1;k<=5;k++)for(let main=0;main<3;main++){
+  start(0);G.cash=5000;press(a);build(0);chooseGun(-1);chooseGun(k);press(b);build(k);
+  const p=G.units[1];G.selected=p;
+  const second=(main+1)%3,third=(main+2)%3;
+  for(let j=0;j<4;j++)upgrade(main);
+  upgrade(second);upgrade(second);
+  const cash=G.cash;
+  upgrade(main);upgrade(second);upgrade(third);
+  assert.equal(p.ranks[main],4);assert.equal(p.ranks[second],2);assert.equal(p.ranks[third],0);
+  assert.equal(G.cash,cash);assert.equal(refund(p)+cash,5000);
+  G.mobs=[80,50,15,30].map((x,i)=>({x:p.x+x,y:p.y,k:i,hp:i===1?400:200,max:400,slow:0}));
+  for(let j=0;j<4;j++){assert.equal(findTarget(p),G.mobs[j]);switchTarget()}
+  shoot(p,G.mobs[0]);assert(p.damage>0);assert(Number.isFinite(p.wait));sell();assert.equal(G.cash,5000)
+ }
  let losses=[],min=20;
  for(let i=0;i<40;i++){
   while(points()&&data.skill[1]<20)data.skill[1]++;
   start(i);assert.equal(G.i,i);
+  assert(G.length>2000&&Math.abs(G.length-maps[i][3])<1);
+  assert(maps[i][4].length>1);
+  for(let [x,y,,w] of maps[i][4])for(let r of G.road){
+   const dx=x-r.x,dy=y-r.y,t=Math.max(0,Math.min(r.end-r.start,dx*r.dx+dy*r.dy));
+   assert(Math.hypot(dx-t*r.dx,dy-t*r.dy)>39+w*.46)
+  }
   // Exercise arbitrary off-grid placements independently of the compiler's test sites.
   const free=[];
   for(let x=43.5;x<1062;x+=71)for(let y=48.5;y<472;y+=51)if(!blocked({x,y}))free.push({x,y});
   assert(free.length>10);
   press(free[0]);build(0);assert(dist(G.hero,free[0])<.01);
-  const spot=free.find(q=>!blocked(q));press(spot);G.draft.k=1;build(1);
+  const spot=free.find(q=>!blocked(q));press(spot);chooseGun(1);build(1);
   assert.equal(G.units.length,2);assert(blocked(spot));
   preview(spot,2);build(2);assert.equal(G.units.length,2);
   start(i);
@@ -51,7 +71,7 @@ function test(){
    while(queue.length&&pads.length&&G.cash>=guns[queue[0]][1]){
     let q=pads.shift(),k=queue.shift();preview(q,k);build(k);assert(blocked(q));
    }
-   if(!queue.length||!pads.length)for(let p of G.units)if(p.k>0&&p.l<3&&G.cash>=cost(p)){G.selected=p;upgrade(p.l===2?1:0)}
+   if(!queue.length||!pads.length)for(let p of G.units)if(p.k>0&&p.l<7){G.selected=p;upgrade([0,1,0,1,0,0][p.l-1]);clearPick()}
    fight();draw()
   }
   if(G.hp<=0){losses.push([i,G.wave]);data.stars[i]=1}
