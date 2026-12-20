@@ -1,0 +1,23 @@
+name: Gameplay QA
+on:
+  push:
+    branches: [gameplay-qol]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [1, 42, 2026]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Compile maps and game
+        run: python3 build.py
+      - name: Gameplay regression
+        run: node test.js ${{ matrix.seed }}
