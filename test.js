@@ -36,10 +36,11 @@ function test(){
   upgrade(main);upgrade(second);upgrade(third);
   assert.equal(p.ranks[main],4);assert.equal(p.ranks[second],2);assert.equal(p.ranks[third],0);
   assert.equal(G.cash,cash);assert.equal(refund(p)+cash,5000);
-  G.mobs=[80,50,15,30].map((x,i)=>({x:p.x+x,y:p.y,k:i,hp:i===1?400:200,max:400,slow:0}));
+  G.mobs=[80,50,15,30].map((x,i)=>({x:p.x+x,y:p.y,k:i,hp:i===1?400:200,max:400,slow:0,d:100-i*10}));
   for(let j=0;j<4;j++){assert.equal(findTarget(p),G.mobs[j]);switchTarget()}
-  shoot(p,G.mobs[0]);assert(p.damage>0);assert(Number.isFinite(p.wait));sell();assert.equal(G.cash,5000)
+  assert.equal(findTarget(p),G.mobs[3]);switchTarget();G.mobs[3].k=4;assert.equal(findTarget(p),G.mobs[3]);switchTarget();shoot(p,G.mobs[0]);assert(p.damage>0);assert(Number.isFinite(p.wait));sell();assert.equal(G.cash,5000)
  }
+ start(0,'endless');press(a);build(0);launch();step(1/60);checkpoint();const saved=JSON.parse(localStorage.riftwatch1).checkpoint;assert(saved.state.active);resumeBattle();assert(G.active);assert.equal(G.wave,saved.state.wave);assert.equal(G.count,saved.state.count);assert.equal(G.hero,G.units[0]);start(0,'challenge');assert.equal(G.hp,10);
  let losses=[],min=20;
  for(let i=0;i<40;i++){
   while(points()&&data.skill[1]<20)data.skill[1]++;
