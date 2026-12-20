@@ -82,10 +82,10 @@ function campaignAction(){
  return i<0?'<strong>Campaign cleared</strong>':btn((i?'Continue':'Start')+' · '+worlds[i>>2][0]+' '+(i%4+1),'start('+i+')','go')
 }
 function home(){
- screen(`<div class=row><h2>Frontier chart</h2><strong class=gold>★ ${total()} / 120</strong>${campaignAction()}${btn('Bestiary','bestiary()')}${btn('Mastery','mastery()')}${btn('Survival','start(0,\'endless\')')}${btn('Hardcore','start(0,\'challenge\')')}</div>
+ screen(`<div class=row><h2>Frontier chart</h2><strong class=gold>★ ${total()} / 120</strong>${campaignAction()}${btn('Bestiary','bestiary()')}${btn('Mastery','mastery()')}${btn('Training','help()')}${btn('Survival','start(0,\'endless\')')}${btn('Hardcore','start(0,\'challenge\')')}</div>
  ${data.checkpoint?btn('Resume saved battle','resumeBattle()','go'):''}<small>Survival best: wave ${data.survivalBest||0} · Hardcore clears: ${Object.keys(data.challengeWins||{}).length}</small><small>Clear four sectors to open the next planet. Hunt each world's signature drop at its last stronghold.</small>
  <div class=grid>${worlds.map(([n,c,,item,t],i)=>`<button class=world style="--sky:${c}" onclick="sector(${i})"><label>${String(i+1).padStart(2,"0")} · ${t}</label><b>${n}</b><small>${unlocked(i*4)?maps.slice(i*4,i*4+4).filter((_,j)=>data.stars[i*4+j]).length+' / 4 cleared':'Locked'}</small><small class=gold>◆ ${item}</small></button>`).join('')}</div>
- <details><summary>How to play</summary><p>Play landscape. Tap open ground, check the range ring and confirm your commander. Tap another spot to choose a tower. Drag to adjust the preview. Keep the entire base off the road. Tap a unit to upgrade. Use Strike on a cluster to chain explosions and earn bonus credits. Upgrade two paths per weapon. Take one to tier 4 and the other to tier 2. The third adds range with its special effect. Runners move fast, armour resists fire and purple medics heal nearby enemies. Defend 12 waves.</p><p>Earn a star for survival, one for 15+ integrity and one for a perfect defence. First clears award extra scrap per star. Boss loot and XP are banked even on defeat. Return to Commander to equip gear or train.</p></details>`)
+ <details><summary>Save management</summary><p>${btn('Export save','exportSave()')} ${btn('Import save','importSave()')}</p></details><details><summary>How to play</summary><p>Play landscape. Tap open ground, check the range ring and confirm your commander. Tap another spot to choose a tower. Drag to adjust the preview. Keep the entire base off the road. Tap a unit to upgrade. Use Strike on a cluster to chain explosions and earn bonus credits. Upgrade two paths per weapon. Take one to tier 4 and the other to tier 2. The third adds range with its special effect. Runners move fast, armour resists fire and purple medics heal nearby enemies. Defend 12 waves.</p><p>Earn a star for survival, one for 15+ integrity and one for a perfect defence. First clears award extra scrap per star. Boss loot and XP are banked even on defeat. Return to Commander to equip gear or train.</p></details>`)
 }
 function sector(w){
  page=w;let [n,c,,item]=worlds[w];
@@ -177,6 +177,7 @@ const weaponPaths=[
 ];
 const power=[1,1.45,2,2.85,4],rate=[1,1.3,1.65,2.15,2.85];
 const ranks=p=>p.ranks||[0,0,0];
+function synergy(p){return G.units.some(q=>q!==p&&q.k===2&&p.k===5&&dist(q,p)<150)?1.08:G.units.some(q=>q!==p&&q.k===4&&p.k===3&&dist(q,p)<150)?1.08:1}
 function range(p){return guns[p.k][2]*(1+.045*ranks(p)[2]+data.skill[1]*.01+(p.k?0:stat(1)/100))}
 function cost(p,j=0){return Math.round(guns[p.k][1]*[.44,.68,1.1,1.75][ranks(p)[j]]*[1,.86,.77][j])}
 function rule(p,j){
@@ -212,6 +213,9 @@ function findTarget(p){
  }
  return best
 }
+function exportSave(){const blob=new Blob([JSON.stringify(data)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='riftwatch-save.json';a.click();URL.revokeObjectURL(url)}
+function importSave(){const input=document.createElement('input');input.type='file';input.accept='.json,application/json';input.onchange=async()=>{try{const d=JSON.parse(await input.files[0].text());if(!Number.isFinite(d.xp)||d.xp<0||!Array.isArray(d.gear)||!Array.isArray(d.skill)||d.skill.length!==3||!Array.isArray(d.wear)||!d.stars||typeof d.stars!=='object')throw Error('Invalid save');if(!confirm('Replace current progress with this save?'))return;data=d;save();home()}catch{alert('Could not import this save. Existing progress was kept.')}};input.click()}
+function help(){screen(`<h2>Field training</h2><div class=card><b>1. Deploy your commander</b><p>Tap open terrain outside the road, then Deploy.</p><b>2. Build a defence</b><p>Choose Guns, select a weapon, position it and confirm Build.</p><b>3. Upgrade</b><p>Tap a tower to choose two upgrade paths. One can reach tier 4 and the other tier 2.</p><b>4. Fight</b><p>Start waves, use Strike on groups and Rally when unlocked.</p><b>5. Progress</b><p>Equip boss loot and train your commander between missions.</p></div>${btn('Practice sector','start(0)','go')}${btn('Back','home()')}`)}
 function mastery(){screen(`<h2>Weapon mastery</h2><div class=grid>${guns.map(([n],k)=>{const kills=data.mastery?.[k]||0;return `<div class=card><b>${n}</b><p>${kills} confirmed kills</p><small>Mastery ${Math.min(10,Math.floor(kills/100))}/10 · +${Math.min(10,Math.floor(kills/100))}% damage</small></div>`}).join('')}</div>${btn('Back','home()')}`)}
 function creditKill(p){p.kills=(p.kills||0)+1;data.mastery??={};data.mastery[p.k]=(data.mastery[p.k]||0)+1}
 function bestiary(){screen(`<h2>Enemy field guide</h2><div class=grid>${[['Patrol','Standard enemy','Any weapon'],['Runner','High movement speed','Cryo'],['Armour','Resists direct damage above half health','Rail'],['Medic','Heals nearby enemies','Arc or Siege'],['Boss','High health; drops equipment','Rail and Cryo'],['Shielded','Absorbs damage before health','Rapid fire'],['Regenerator','Recovers health over time','Concentrated damage'],['Splitter','Releases two runners when destroyed','Cryo and area damage']].map(([n,d,c])=>`<div class=card><b>${n}</b><p>${d}</p><small>Counter: ${c}</small></div>`).join('')}</div>${btn('Back','home()')}`)}
@@ -252,7 +256,7 @@ function controls(){
  else if(!G.hero)s='<strong>Tap open ground to deploy your commander</strong>';
  else if(G.aim)s='Strike kills explode • Tap a cluster '+btn('Cancel','clearPick()');
  else if(p){
- s='<div><b>'+guns[p.k][0]+'</b><small>'+Math.round(range(p))+' range · '+Math.round(p.damage||0)+' dealt · '+(p.kills||0)+' kills</small></div>';
+ s='<div><b>'+guns[p.k][0]+'</b><small>'+Math.round(range(p))+' range · '+Math.round(p.damage||0)+' dealt · '+(p.kills||0)+' kills'+(synergy(p)>1?' · +8% synergy':'')+'</small></div>';
  s+=btn('Aim · '+targeting[p.target||0],'switchTarget()');
  if(!p.k)s+='Lv '+level();
  else {
@@ -347,7 +351,7 @@ function spawn(){
 function burst(q,size,color){if(data.lowFX&&size<100)return;G.fx.push({x:q.x,y:q.y,size,color,t:.38,life:.38})}
 function hurt(m,amount){const shield=Math.min(m.shield||0,amount);if(shield)m.shield-=shield;const dealt=Math.min(Math.max(0,m.hp),amount-shield);m.hp-=amount-shield;return dealt}
 function shoot(p,m){
- let k=p.k,[heavy,fast,utility]=ranks(p),dmg=guns[k][3]*power[heavy]*setBonus()*(1+Math.min(10,Math.floor((data.mastery?.[k]||0)/100))*.01);
+ let k=p.k,[heavy,fast,utility]=ranks(p),dmg=guns[k][3]*power[heavy]*setBonus()*synergy(p)*(1+Math.min(10,Math.floor((data.mastery?.[k]||0)/100))*.01);
  if(!k)dmg*=1+(level()-1)*.03+stat(0)/100+data.skill[0]*.05;
  if(k===5&&m.k===4)dmg*=[1,1.4,1.9,2.6,3.5][utility];
  if(k===3&&perk(0)||k===5&&perk(3))dmg*=1.25;
