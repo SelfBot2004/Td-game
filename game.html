@@ -145,7 +145,7 @@ function start(i,mode='campaign',resume=false){
  app.innerHTML=`<div id=battle><nav><b>${maps[i][2]}</b><span id=stats></span>${btn(G.speed+'×','data.speed=G.speed=G.speed%3+1;save();this.textContent=G.speed+"×"'.replaceAll('"',"'"))}${btn('Auto off','toggleAuto(this)')}${btn('Pause','pauseGame()')}</nav><div id=field><canvas id=play width=1650 height=765></canvas><div id=note></div></div><footer id=bar></footer></div>`;
  ctx=$('play').getContext('2d');ctx.setTransform(1.5,0,0,1.5,0,0);terrain();note(maps[i][2]);$('play').onpointerdown=tap;$('play').onpointermove=drag;controls();draw()
 }
-function checkpoint(){if(!G||G.active||G.over||!G.hero)return;const {i,mode,units,hp,cash,wave,time,cd,xp,drops}=G;data.checkpoint={i,mode,state:{units:units.map(({move,...p})=>p),hp,cash,wave,time,cd,xp,drops}};save()}
+function checkpoint(){if(!G||G.over||!G.hero)return;const {i,mode,units,hp,cash,wave,time,cd,xp,drops,active,mobs,count,spawn,heal,rallyUsed,rallyUntil,delay,auto}=G;data.checkpoint={i,mode,state:{units:units.map(({move,...p})=>p),hp,cash,wave,time,cd,xp,drops,active,mobs,count,spawn,heal,rallyUsed,rallyUntil,delay,auto}};save()}
 function resumeBattle(){const c=data.checkpoint;if(c)start(c.i,c.mode,true)}
 function note(s){if(!$('note'))return;$('note').textContent=s;G.until=G.time+3}
 function toggleAuto(el){
@@ -157,12 +157,12 @@ function autoAdvance(dt){
 }
 function rally(){if(!G||!G.active||G.paused||G.over||level()<5||G.rallyUsed===G.wave)return;G.rallyUsed=G.wave;G.rallyUntil=G.time+8;note('Rally • squad fire rate boosted');sound(880);controls()}
 function pauseGame(){
- if(!G||G.over||G.paused)return;G.paused=true;
+ if(!G||G.over||G.paused)return;checkpoint();G.paused=true;
  modal.innerHTML=`<h2>${maps[G.i][2]}</h2><p>Gun selection and upgrades freeze combat. Choose two paths, one up to tier 4 and the other up to tier 2. Each special path tier adds 4.5% base range. Auto waits four seconds between waves and stops before bosses. Selecting a unit or building holds the countdown.</p><p>${btn(data.sound?'Mute':'Enable sound','data.sound=!data.sound;save();refreshPause()')} ${btn(data.lowFX?'Full effects':'Reduced effects','data.lowFX=!data.lowFX;save();refreshPause()')}</p>${btn('Resume','G.paused=false;modal.close()','go')} ${btn('Retry',`start(G.i,'${G.mode||'campaign'}')`)} ${btn('Leave','sector(G.w)')}`;modal.showModal()
 }
 function refreshPause(){modal.close();G.paused=false;pauseGame()}
 modal.oncancel=e=>e.preventDefault();
-document.onvisibilitychange=()=>{if(document.hidden)pauseGame()};
+document.onvisibilitychange=()=>{if(document.hidden){checkpoint();pauseGame()}};if(typeof window.addEventListener==='function')window.addEventListener('pagehide',checkpoint);
 const targeting=['First','Strong','Near','Medic','Last','Boss'];
 const weaponPaths=[
  [],
@@ -328,7 +328,7 @@ function enemyType(v,n){
 }
 function launch(){
  if(!G.hero||G.active||G.over||G.draft||G.pick||G.selected||G.aim||G.paused)return;
- delete data.checkpoint;save();G.active=true;G.wave++;G.count=countWave(G.wave);G.spawn=0;G.heal=1;controls();sound(310);
+ G.active=true;G.wave++;G.count=countWave(G.wave);G.spawn=0;G.heal=1;checkpoint();controls();sound(310);
  note(G.wave%6===0?'Boss wave • Gear drop':G.wave===2?'Runners incoming':G.wave===3?'Armour • Rail ignores plating':G.wave===5?'Purple medics heal their swarm':'Wave '+G.wave)
 }
 function spawn(){
@@ -408,9 +408,10 @@ function step(dt){
   const p=G.draft||G.selected,prices=G.draft?guns.slice(1).map(g=>g[1]):p.k>0?[0,1,2].map(j=>cost(p,j)):[];
   if(prices.some(v=>G.cash>=v&&G.cash-(m.k===4?50:4)<v))controls()
  }burst(m,23,'#ffb077');
- if(m.k===4){let g=roll(G.w,G.mode!=='endless'&&G.i%4===3&&G.wave===12);G.drops.push(g);save();note(rarities[g.q]+' '+slots[g.s]+' recovered');sound(1100,.4)}
+ if(m.k===4){let g=roll(G.w,G.mode!=='endless'&&G.i%4===3&&G.wave===12);G.drops.push(g);note(rarities[g.q]+' '+slots[g.s]+' recovered');sound(1100,.4)}
  return false
  });
+ if(G.active&&G.time-(G.lastCheckpoint||0)>=5){G.lastCheckpoint=G.time;checkpoint()}
  if(!G.mobs.length&&!G.count){
  G.active=false;G.delay=4;G.cash+=60;G.aim=false;G.selected=null;checkpoint();save();
  if(G.wave===12&&G.mode!=='endless')finish(true);else controls()
