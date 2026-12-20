@@ -12,10 +12,16 @@ function test(){
  }
  start(0);launch();assert(!G.active);
  const press=p=>tap({target:{getBoundingClientRect:()=>({width:800,height:260,left:0,top:40})},clientX:400+(p.x-550)*260/510,clientY:170+(p.y-255)*260/510});
- press(G.pads[0]);assert.equal(G.hero,G.pads[0]);
- press(G.pads[1]);build(1);assert.equal(G.cash,255);
- press(G.pads[1]);upgrade();assert.equal(G.pads[1].l,2);
- press(G.pads[1]);sell();assert.equal(G.pads[1].k,-1);
+ const site=([x,y])=>({x,y});
+ const [a,b]=maps[0][1].map(site);
+ press({x:0,y:255});build(0);assert(!G.hero);
+ press(a);build(0);assert.equal(G.hero,G.units[0]);
+ press(a);relocate();press(b);build(0);assert(dist(G.hero,b)<1);
+ press(a);G.draft.k=1;build(1);assert.equal(G.cash,255);
+ press(a);upgrade();assert.equal(G.units[1].l,2);
+ press(a);sell();assert.equal(G.units.length,1);assert.equal(G.cash,340);
+ const autoButton={};toggleAuto(autoButton);G.wave=5;autoAdvance(8);assert(!G.active);
+ G.wave=1;autoAdvance(4.1);assert(G.active);start(0);press(a);build(0);
  pauseGame();assert(G.paused);G.paused=false;modal.close();
  while(!G.over)fight();
  assert(G.hp<=0);
@@ -24,14 +30,28 @@ function test(){
  for(let i=0;i<40;i++){
   while(points()&&data.skill[1]<20)data.skill[1]++;
   start(i);assert.equal(G.i,i);
+  // Exercise arbitrary off-grid placements independently of the compiler's test sites.
+  const free=[];
+  for(let x=43.5;x<1062;x+=71)for(let y=48.5;y<472;y+=51)if(!blocked({x,y}))free.push({x,y});
+  assert(free.length>10);
+  press(free[0]);build(0);assert(dist(G.hero,free[0])<.01);
+  const spot=free.find(q=>!blocked(q));press(spot);G.draft.k=1;build(1);
+  assert.equal(G.units.length,2);assert(blocked(spot));
+  preview(spot,2);build(2);assert.equal(G.units.length,2);
+  start(i);
   let coverage=p=>G.road.reduce((s,r)=>{for(let j=0;j<r.end-r.start;j+=15)s+=+(Math.hypot(p.x-r.x-j*r.dx,p.y-r.y-j*r.dy)<170);return s},0);
-  let pads=[...G.pads].sort((p,q)=>coverage(q)-coverage(p));
+  for(let r of G.road){
+   let t=(r.end-r.start)/2,x=r.x+r.dx*t,y=r.y+r.dy*t;
+   assert(blocked({x,y}));assert(blocked({x:x+76*r.dy,y:y-76*r.dx}))
+  }
+  assert(blocked({x:10,y:5}));
+  let pads=maps[i][1].map(site).filter(p=>!blocked(p)).sort((p,q)=>coverage(q)-coverage(p));
   let queue=[0,2,5,4,3,2,5,1];
   while(!G.over){
    while(queue.length&&pads.length&&G.cash>=guns[queue[0]][1]){
-    G.selected=pads.shift();build(queue.shift())
+    let q=pads.shift(),k=queue.shift();preview(q,k);build(k);assert(blocked(q));
    }
-   if(!queue.length||!pads.length)for(let p of G.pads)if(p.k>0&&p.l<3&&G.cash>=cost(p)){G.selected=p;upgrade(p.l===2?1:0)}
+   if(!queue.length||!pads.length)for(let p of G.units)if(p.k>0&&p.l<3&&G.cash>=cost(p)){G.selected=p;upgrade(p.l===2?1:0)}
    fight();draw()
   }
   if(G.hp<=0){losses.push([i,G.wave]);data.stars[i]=1}
@@ -39,6 +59,7 @@ function test(){
   for(let g of G.drops)if(bonus(g)>stat(g.s))change(g.id,0)
  }
  let spare=data.gear.find(g=>!data.wear.includes(g.id));
+ lockGear(spare.id);change(spare.id,2);assert(data.gear.includes(spare));lockGear(spare.id);
  change(spare.id,1);assert.equal(spare.rank,1);
  change(spare.id,2);assert(!data.gear.includes(spare));
  assert.equal(JSON.parse(localStorage.riftwatch1).gear.length,79);
