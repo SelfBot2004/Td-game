@@ -93,7 +93,7 @@ function sector(w){
  <p>Bosses drop gear on waves 6 and 12. Clear ${maps[w*4+3][2]} for a guaranteed legendary <b>${item}</b> with a random slot and roll. Signature perk • ${perks[w]}.</p>
  <div class=grid>${['Approach','Relay','Bastion','Citadel'].map((s,j)=>{
  let i=w*4+j;return `<button onclick="start(${i})" ${unlocked(i)?'':'disabled'}><svg viewBox="0 0 1100 510"><polyline points="${maps[i][0].map(p=>p.join(',')).join(' ')}" stroke="${c}" stroke-width="23" fill="none"/></svg>${i+1} · ${maps[i][2]}<small>${s} · ${maps[i][3].toLocaleString()} units</small>${data.records?.[i]?`<small>Best wave ${data.records[i].bestWave} · Best clear ${data.records[i].bestHP}/20 HP</small>`:''}<small class=gold>${unlocked(i)?'★'.repeat(data.stars[i]||0)+'☆'.repeat(3-(data.stars[i]||0)):'Clear sector '+i}</small></button>`}).join('')}</div>
- <small>Stars awarded for survival, 15+ integrity and a perfect defence. Replay any cleared sector for fresh loot.</small>`)
+ <div class=row>${maps.slice(w*4,w*4+4).map((m,j)=>btn('Hardcore '+(j+1),`start(${w*4+j},'challenge')`,'',!unlocked(w*4+j))).join('')}</div><small>Stars awarded for survival, 15+ integrity and a perfect defence. Replay any cleared sector for fresh loot.</small>`)
 }
 function roll(w,guaranteed){
  let r=Math.random(),q=guaranteed?3:r<.04?3:r<.22?2:r<.62?1:0;
@@ -211,6 +211,7 @@ function findTarget(p){
 }
 function intel(w){
  if(w%6===0)return 'Boss • Rail + Cryo';
+ if(G.mode!=='campaign'&&w>=4&&w%2===0)return 'Special enemies • shields / regeneration';
  if(formation(G.i,w))return formations[formation(G.i,w)]+' · '+['','Cryo','Rail','Arc','Siege'][formation(G.i,w)];
  if(w>=5)return 'Medics • Arc or Siege';
  if(w>=3)return 'Armour • Rail';
@@ -333,7 +334,7 @@ function launch(){
 function spawn(){
  let n=G.count--,v=G.wave,k=enemyType(v,n);
  let hp=(36+v*8+v*v*1.12)*(1+G.i*.032)*[1,.68,2,1.3,5.7][k];
- G.mobs.push({x:0,y:255,k,d:0,hp,max:hp,speed:[72,129,53,66,44][k]+v,slow:0,freeze:0,angle:0});
+ G.mobs.push({x:0,y:255,k,d:0,hp,max:hp,shield:G.mode!=='campaign'&&v>=4&&n%7===0?hp*.35:0,regen:G.mode!=='campaign'&&v>=7&&n%9===0,speed:[72,129,53,66,44][k]+v,slow:0,freeze:0,angle:0});
  G.spawn=Math.max(.12,.8-v*.029)*(formation(G.i,v)===4?.64:1)
 }
 function burst(q,size,color){if(data.lowFX&&size<100)return;G.fx.push({x:q.x,y:q.y,size,color,t:.38,life:.38})}
@@ -346,7 +347,7 @@ function shoot(p,m){
  p.shot=G.time;p.angle=Math.atan2(m.y-p.y+18,m.x-p.x);p.wait=guns[k][4]/G.haste/rate[fast]/(G.rallyUntil>G.time?1.5:1);
  let color=['#8bffce','#ffd56a','#64edff','#ff8842','#bbfaff','#ff99f1'][k];
  function hit(a,b,scale){
- const before=b.hp; b.hp-=dmg*scale*(b.k===2&&b.hp>b.max*.5&&k!==5?(perk(8)?.83:.66):1);
+ const before=b.hp;let hitDamage=dmg*scale*(b.k===2&&b.hp>b.max*.5&&k!==5?(perk(8)?.83:.66):1);if(b.shield>0){const absorbed=Math.min(b.shield,hitDamage);b.shield-=absorbed;hitDamage-=absorbed}b.hp-=hitDamage;
  p.damage=(p.damage||0)+Math.max(0,before-Math.max(0,b.hp));
  if(k===4)b.slow=2+(perk(1)?1:0);
  G.fx.push({x:a.x,y:a.y-(a===p?32:8),u:b.x,v:b.y-8,t:.13,life:.13,color})
@@ -385,6 +386,7 @@ function step(dt){
  let heal=(G.heal-=dt)<=0;if(heal)G.heal=1;
  for(let m of G.mobs){
  if(m.hp<=0)continue;
+ if(m.regen)m.hp=Math.min(m.max,m.hp+m.max*.012*dt);
  m.d+=dt*m.speed*((m.slow-=dt)>0?(1-(m.chill||.5)):1);
  m.segment??=0;
  while(m.segment<G.road.length&&m.d>=G.road[m.segment].end)m.segment++;
@@ -557,7 +559,7 @@ function bug(m){
  if(m.k===2&&m.hp>m.max*.5){box(-10,-8,14,16,'#3e485d');box(-8,-7,3,14,'#c8d5e0')}}
  ctx.restore();
  if(m.k===3){box(m.x-7,m.y-10,14,4,'white');box(m.x-2,m.y-15,4,14,'white')}
- box(m.x-16,m.y-26*s,32,4,'#1c1122');box(m.x-16,m.y-26*s,32*Math.max(0,Math.min(1,m.hp/m.max)),4,c)
+ box(m.x-16,m.y-26*s,32,4,'#1c1122');box(m.x-16,m.y-26*s,32*Math.max(0,Math.min(1,m.hp/m.max)),4,c);if(m.shield>0)box(m.x-16,m.y-26*s-5,32*Math.min(1,m.shield/(m.max*.35)),3,'#75caff');if(m.regen)box(m.x-2,m.y-26*s-10,4,4,'#8dff8a')
 }
 function scenery(){
  if(!atlas||!atlas.width)return;
