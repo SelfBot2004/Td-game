@@ -148,7 +148,7 @@ function toggleAuto(el){
  G.auto=!G.auto;G.delay=4;el.textContent=G.auto?'Auto on':'Auto off';hud()
 }
 function autoAdvance(dt){
- if(!G.auto||G.active||G.paused||G.over||G.selected||G.pick||G.draft||!G.wave||G.wave%6===5)return;
+ if(!G.auto||G.active||G.paused||G.over||G.selected||G.pick||G.draft||G.aim||!G.wave||G.wave%6===5)return;
  if((G.delay-=dt)<=0)launch()
 }
 function pauseGame(){
@@ -158,7 +158,7 @@ function pauseGame(){
 function refreshPause(){modal.close();G.paused=false;pauseGame()}
 modal.oncancel=e=>e.preventDefault();
 document.onvisibilitychange=()=>{if(document.hidden)pauseGame()};
-const targeting=['First','Strong','Near','Medic'];
+const targeting=['First','Strong','Near','Medic','Last','Boss'];
 const weaponPaths=[
  [],
  ['Shells','Drive','Ricochet',['+1 bounce','+2 bounces','+3 bounces','+4 bounces']],
@@ -200,7 +200,7 @@ function findTarget(p){
  for(let m of G.mobs){
   if(m.hp<=0||dist(m,p)>r)continue;
   if(!p.target)return m;
-  if(!best||p.target===1&&m.hp>best.hp||p.target===2&&dist(m,p)<dist(best,p)||p.target===3&&m.k===3&&best.k!==3)best=m
+  if(!best||p.target===1&&m.hp>best.hp||p.target===2&&dist(m,p)<dist(best,p)||p.target===3&&m.k===3&&best.k!==3||p.target===4&&m.d<best.d||p.target===5&&m.k===4&&best.k!==4)best=m
  }
  return best
 }
@@ -272,7 +272,7 @@ function build(k){
  sound(740);clearPick()
 }
 function refund(p){return Math.round(p.spent*(G.wave?.7:1))}
-function sell(){let p=G.selected;if(p?.k>0){G.cash+=refund(p);G.units.splice(G.units.indexOf(p),1);clearPick()}}
+function sell(){let p=G.selected;if(p?.k>0&&G.units.includes(p)){G.cash+=refund(p);G.units.splice(G.units.indexOf(p),1);clearPick()}}
 function upgrade(j=0){
  const p=G.selected;
  if(!p?.k||![0,1,2].includes(j)||rule(p,j)||G.cash<cost(p,j))return;
@@ -295,6 +295,7 @@ function tap(e){
  let q=locationOnMap(e);
  if(q.x<0||q.x>1100||q.y<0||q.y>510)return;
  if(G.aim){
+ if(!G.active||G.cd>0){clearPick();return}
  let radius=137+(perk(4)?40:0);// A lethal strike propagates through close groups, once per target.
  let cascade=[],power=260*(1+stat(2)/100)*(1+G.w*.2);
  for(let m of G.mobs)if(m.hp>0&&dist(m,q)<radius&&(m.hp-=power)<=0)cascade.push(m);
@@ -320,7 +321,7 @@ function enemyType(v,n){
  return v>=5&&n%8===0?3:v>=3&&n%4===0?2:v>=2&&n%3===0?1:0
 }
 function launch(){
- if(!G.hero||G.active||G.over||G.draft||G.pick||G.paused)return;
+ if(!G.hero||G.active||G.over||G.draft||G.pick||G.selected||G.aim||G.paused)return;
  G.active=true;G.wave++;G.count=countWave(G.wave);G.spawn=0;G.heal=1;controls();sound(310);
  note(G.wave%6===0?'Boss wave • Gear drop':G.wave===2?'Runners incoming':G.wave===3?'Armour • Rail ignores plating':G.wave===5?'Purple medics heal their swarm':'Wave '+G.wave)
 }
@@ -551,7 +552,7 @@ function bug(m){
  if(m.k===2&&m.hp>m.max*.5){box(-10,-8,14,16,'#3e485d');box(-8,-7,3,14,'#c8d5e0')}}
  ctx.restore();
  if(m.k===3){box(m.x-7,m.y-10,14,4,'white');box(m.x-2,m.y-15,4,14,'white')}
- box(m.x-16,m.y-26*s,32,4,'#1c1122');box(m.x-16,m.y-26*s,32*m.hp/m.max,4,c)
+ box(m.x-16,m.y-26*s,32,4,'#1c1122');box(m.x-16,m.y-26*s,32*Math.max(0,Math.min(1,m.hp/m.max)),4,c)
 }
 function scenery(){
  if(!atlas||!atlas.width)return;
