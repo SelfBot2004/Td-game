@@ -92,7 +92,7 @@ function sector(w){
  screen(`<label>Planet ${w+1} / 10</label><h1 style="color:${c}">${n}</h1>
  <p>Bosses drop gear on waves 6 and 12. Clear ${maps[w*4+3][2]} for a guaranteed legendary <b>${item}</b> with a random slot and roll. Signature perk • ${perks[w]}.</p>
  <div class=grid>${['Approach','Relay','Bastion','Citadel'].map((s,j)=>{
- let i=w*4+j;return `<button onclick="start(${i})" ${unlocked(i)?'':'disabled'}><svg viewBox="0 0 1100 510"><polyline points="${maps[i][0].map(p=>p.join(',')).join(' ')}" stroke="${c}" stroke-width="23" fill="none"/></svg>${i+1} · ${maps[i][2]}<small>${s} · ${maps[i][3].toLocaleString()} units</small><small class=gold>${unlocked(i)?'★'.repeat(data.stars[i]||0)+'☆'.repeat(3-(data.stars[i]||0)):'Clear sector '+i}</small></button>`}).join('')}</div>
+ let i=w*4+j;return `<button onclick="start(${i})" ${unlocked(i)?'':'disabled'}><svg viewBox="0 0 1100 510"><polyline points="${maps[i][0].map(p=>p.join(',')).join(' ')}" stroke="${c}" stroke-width="23" fill="none"/></svg>${i+1} · ${maps[i][2]}<small>${s} · ${maps[i][3].toLocaleString()} units</small>${data.records?.[i]?`<small>Best wave ${data.records[i].bestWave} · Best clear ${data.records[i].bestHP}/20 HP</small>`:''}<small class=gold>${unlocked(i)?'★'.repeat(data.stars[i]||0)+'☆'.repeat(3-(data.stars[i]||0)):'Clear sector '+i}</small></button>`}).join('')}</div>
  <small>Stars awarded for survival, 15+ integrity and a perfect defence. Replay any cleared sector for fresh loot.</small>`)
 }
 function roll(w,guaranteed){
@@ -111,6 +111,8 @@ function change(id,action){
  if(action===2&&!g.locked&&!data.wear.includes(id)){data.scrap+=5*(g.q+1)+g.rank*5;data.gear=data.gear.filter(x=>x!==g)}
  save();locker(true)
 }
+function autoEquip(){for(let s=0;s<slots.length;s++){const best=data.gear.filter(g=>g.s===s).sort((a,b)=>bonus(b)-bonus(a)||b.q-a.q)[0];if(best)data.wear[s]=best.id}save();locker(true)}
+function resetTraining(){data.skill=[0,0,0];save();locker(true)}
 let slotFilter=-1,lockedOnly=false;
 function filterGear(){
  return data.gear.filter(g=>(slotFilter<0||g.s===slotFilter)&&(!lockedOnly||g.locked)).sort((a,b)=>Number(data.wear.includes(b.id))-Number(data.wear.includes(a.id))||bonus(b)-bonus(a))
@@ -123,7 +125,7 @@ function locker(keep=false){
  screen(`<label>Commander • Level ${level()}</label><h2>${data.xp} XP ${level()<50?'/ '+45*level()**2:'· MAX'} · ${points()} skill points</h2>
  <small>Every level adds 3% rifle damage. All gear and training travel with you.</small>
  <div class=grid>${['Rifle damage +5%','Squad range +1%','Strike cooldown −0.5s'].map((n,i)=>btn(n+' • '+data.skill[i]+'/20',`if(points()>0){data.skill[${i}]++;save();locker()}`,'',!points()||data.skill[i]>=20)).join('')}</div>
- ${campaignAction()}<h2>Armoury · ${data.scrap} scrap</h2><small>Equip one item per slot. Scrap spare gear to fund upgrades. Fire rate stacks. Each signature perk applies once.</small>
+ ${campaignAction()}${btn('Auto equip best stats','autoEquip()')}${btn('Reset training','resetTraining()')}<h2>Armoury · ${data.scrap} scrap</h2><small>Equip one item per slot. Scrap spare gear to fund upgrades. Fire rate stacks. Each signature perk applies once.</small>
  <div class=row>${['All',...slots].map((s,i)=>btn(s,'slotFilter='+(i-1)+';locker()',slotFilter===i-1?'on':'')).join('')}${btn('Locked only','lockedOnly=!lockedOnly;locker()',lockedOnly?'on':'')}</div>
  ${filterGear().length?'<div class=grid>'+filterGear().map(g=>{
  let on=data.wear.includes(g.id),cost=10*(g.rank+1);return `<div class="card ${on?'on':''}">${gearText(g)}${on?'':'<small>Base stat vs equipped '+(bonus(g)>=stat(g.s)?'+':'')+(bonus(g)-stat(g.s))+' percentage points</small>'}${btn(g.locked?'Unlock':'Lock',`lockGear(${g.id})`)} ${btn(on?'Equipped':'Equip',`change(${g.id},0)`,'go',on)} ${btn(g.rank===5?'Max':'Boost '+cost,`change(${g.id},1)`,'',g.rank===5||data.scrap<cost)} ${on||g.locked?'':btn('Scrap +'+(5*(g.q+1)+g.rank*5),`change(${g.id},2)`)}</div>`}).join('')+'</div>':data.gear.length?'<p>No matching gear.</p>':'<p>Defeat your first boss on wave 6 to earn gear.</p>'}`);app.scrollTop=scroll
@@ -175,7 +177,7 @@ function rule(p,j){
  const r=ranks(p);
  if(r[j]>=4)return 'Max';
  if(!r[j]&&r.filter(Boolean).length>=2)return 'Two paths chosen';
- if(r[j]===2&&r.some(x=>x>2))return 'Secondary cap';
+ if(r[j]===2&&r.some((x,k)=>k!==j&&x>2))return 'Secondary cap';
  return ''
 }
 function pathCard(p,j){
@@ -291,7 +293,7 @@ function drag(e){
  Object.assign(G.draft,q);if(before!==blocked(q,G.draft.move))controls()
 }
 function tap(e){
- if(G.paused||G.over||e.isPrimary===false)return;
+ if(!G||G.paused||G.over||e.isPrimary===false)return;
  let q=locationOnMap(e);
  if(q.x<0||q.x>1100||q.y<0||q.y>510)return;
  if(G.aim){
@@ -366,9 +368,9 @@ function shoot(p,m){
  }
 }
 function finish(win){
- G.over=true;let stars=win?1+Number(G.hp>=15)+Number(G.hp===20):0,extra=Math.max(0,stars-(data.stars[G.i]||0))*7;
+ G.over=true;data.records??={};const record=data.records[G.i]??={wins:0,bestHP:0,bestWave:0};record.bestWave=Math.max(record.bestWave,G.wave);if(win){record.wins++;record.bestHP=Math.max(record.bestHP,G.hp)};let stars=win?1+Number(G.hp>=15)+Number(G.hp===20):0,extra=Math.max(0,stars-(data.stars[G.i]||0))*7;
  data.stars[G.i]=Math.max(stars,data.stars[G.i]||0);data.scrap+=extra;save();sound(win?950:110,.6);
- modal.innerHTML=`<label>${worlds[G.w][0]} • Sector ${G.i+1}</label><h2>${win?(G.i===39?'Frontier secured':'Sector secured'):'Reactor lost'}</h2><h2 class=gold>${'★'.repeat(stars)}</h2><p>+${G.xp} XP · +${extra} scrap</p>${G.drops.map(gearText).join('')}<p>${win&&G.i<39?btn('Next sector','start(G.i+1)','go'):''} ${btn('Retry','start(G.i)')} ${btn('Gear','locker()')} ${btn('Chart','home()')}</p>${volatile?'Session only • storage unavailable':''}`;modal.showModal()
+ modal.innerHTML=`<label>${worlds[G.w][0]} • Sector ${G.i+1}</label><h2>${win?(G.i===39?'Frontier secured':'Sector secured'):'Reactor lost'}</h2><h2 class=gold>${'★'.repeat(stars)}</h2><p>+${G.xp} XP · +${extra} scrap</p><p>Wave ${G.wave}/12 · ${G.hp}/20 integrity · ${G.units.length} units deployed</p>${G.drops.map(gearText).join('')}<p>${win&&G.i<39?btn('Next sector','start(G.i+1)','go'):''} ${btn('Retry','start(G.i)')} ${btn('Gear','locker()')} ${btn('Chart','home()')}</p>${volatile?'Session only • storage unavailable':''}`;modal.showModal()
 }
 function step(dt){
  G.time+=dt;
