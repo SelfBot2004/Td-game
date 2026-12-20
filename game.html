@@ -142,7 +142,7 @@ function state(i){
 function start(i,mode='campaign',resume=false){
  if(!unlocked(i))return;
  modal.close();app.scrollTop=0;G=state(i);G.mode=mode;G.maxWave=mode==='endless'?Infinity:12;G.challenge=mode==='challenge';if(G.challenge)G.hp=10;if(resume){const c=data.checkpoint;if(c&&c.i===i&&c.mode===mode){Object.assign(G,c.state);G.hero=G.units.find(p=>p.k===0)||null;G.selected=null;G.draft=null;G.pick=null;G.aim=false;G.paused=false}}sound(480);
- app.innerHTML=`<div id=battle><nav><b>${maps[i][2]}</b><span id=stats></span>${btn(G.speed+'×','data.speed=G.speed=G.speed%3+1;save();this.textContent=G.speed+"×"'.replaceAll('"',"'"))}${btn('Auto off','toggleAuto(this)')}${btn('Pause','pauseGame()')}</nav><div id=field><canvas id=play width=1650 height=765></canvas><div id=note></div></div><footer id=bar></footer></div>`;
+ app.innerHTML=`<div id=battle><nav><b>${maps[i][2]}</b><span id=stats></span>${btn(G.speed+'×','data.speed=G.speed=([1,2,3,5][([1,2,3,5].indexOf(G.speed)+1)%4]);save();this.textContent=G.speed+"×"'.replaceAll('"',"'"))}${btn('Auto off','toggleAuto(this)')}${btn('Pause','pauseGame()')}</nav><div id=field><canvas id=play width=1650 height=765></canvas><div id=note></div></div><footer id=bar></footer></div>`;
  ctx=$('play').getContext('2d');ctx.setTransform(1.5,0,0,1.5,0,0);terrain();note(maps[i][2]);$('play').onpointerdown=tap;$('play').onpointermove=drag;controls();draw()
 }
 function checkpoint(){if(!G||G.over||!G.hero)return;const {i,mode,units,hp,cash,wave,time,cd,xp,drops,active,mobs,count,spawn,heal,rallyUsed,rallyUntil,delay,auto}=G;data.checkpoint={i,mode,state:{units:units.map(({move,...p})=>p),hp,cash,wave,time,cd,xp,drops,active,mobs,count,spawn,heal,rallyUsed,rallyUntil,delay,auto}};save()}
@@ -158,7 +158,7 @@ function autoAdvance(dt){
 function rally(){if(!G||!G.active||G.paused||G.over||level()<5||G.rallyUsed===G.wave)return;G.rallyUsed=G.wave;G.rallyUntil=G.time+8;note('Rally • squad fire rate boosted');sound(880);controls()}
 function pauseGame(){
  if(!G||G.over||G.paused)return;checkpoint();G.paused=true;
- modal.innerHTML=`<h2>${maps[G.i][2]}</h2><p>Gun selection and upgrades freeze combat. Choose two paths, one up to tier 4 and the other up to tier 2. Each special path tier adds 4.5% base range. Auto waits four seconds between waves and stops before bosses. Selecting a unit or building holds the countdown.</p><p>${btn(data.sound?'Mute':'Enable sound','data.sound=!data.sound;save();refreshPause()')} ${btn(data.lowFX?'Full effects':'Reduced effects','data.lowFX=!data.lowFX;save();refreshPause()')}</p>${btn('Resume','G.paused=false;modal.close()','go')} ${btn('Retry',`start(G.i,'${G.mode||'campaign'}')`)} ${btn('Leave','sector(G.w)')}`;modal.showModal()
+ modal.innerHTML=`<h2>${maps[G.i][2]}</h2><p>Gun selection and upgrades freeze combat. Choose two paths, one up to tier 4 and the other up to tier 2. Each special path tier adds 4.5% base range. Auto waits four seconds between waves and stops before bosses. Selecting a unit or building holds the countdown.</p><p>${btn(data.sound?'Mute':'Enable sound','data.sound=!data.sound;save();refreshPause()')} ${btn(data.lowFX?'Full effects':'Reduced effects','data.lowFX=!data.lowFX;save();refreshPause()')} ${btn(data.damageNumbers?'Hide damage':'Show damage','data.damageNumbers=!data.damageNumbers;save();refreshPause()')}</p>${btn('Resume','G.paused=false;modal.close()','go')} ${btn('Retry',`start(G.i,'${G.mode||'campaign'}')`)} ${btn('Leave','sector(G.w)')}`;modal.showModal()
 }
 function refreshPause(){modal.close();G.paused=false;pauseGame()}
 modal.oncancel=e=>e.preventDefault();
@@ -245,7 +245,7 @@ function controls(){
  else if(!G.hero)s='<strong>Tap open ground to deploy your commander</strong>';
  else if(G.aim)s='Strike kills explode • Tap a cluster '+btn('Cancel','clearPick()');
  else if(p){
- s='<div><b>'+guns[p.k][0]+'</b><small>'+Math.round(range(p))+' range · '+Math.round(p.damage||0)+' dealt</small></div>';
+ s='<div><b>'+guns[p.k][0]+'</b><small>'+Math.round(range(p))+' range · '+Math.round(p.damage||0)+' dealt · '+(p.kills||0)+' kills</small></div>';
  s+=btn('Aim · '+targeting[p.target||0],'switchTarget()');
  if(!p.k)s+='Lv '+level();
  else {
@@ -304,10 +304,10 @@ function tap(e){
  if(!G.active||G.cd>0){clearPick();return}
  let radius=137+(perk(4)?40:0);// A lethal strike propagates through close groups, once per target.
  let cascade=[],power=260*(1+stat(2)/100)*(1+G.w*.2);
- for(let m of G.mobs)if(m.hp>0&&dist(m,q)<radius&&(m.hp-=power)<=0)cascade.push(m);
+ for(let m of G.mobs)if(m.hp>0&&dist(m,q)<radius&&(hurt(m,power),m.hp<=0))cascade.push(m);
  for(let source of cascade){
   burst(source,91,'#ffbb3a');
-  for(let m of G.mobs)if(m.hp>0&&dist(m,source)<91&&(m.hp-=power*.45)<=0)cascade.push(m)
+  for(let m of G.mobs)if(m.hp>0&&dist(m,source)<91&&(hurt(m,power*.45),m.hp<=0))cascade.push(m)
  }
  if(cascade.length>1){let reward=Math.min(30,cascade.length*2);G.cash+=reward;note('Chain ×'+cascade.length+'  •  +'+reward+' credits')}
  G.cd=26-(perk(9)?4:0)-data.skill[2]*.5;burst(q,radius,'#ffcd65');sound(95,.5);clearPick();return
@@ -338,17 +338,17 @@ function spawn(){
  G.spawn=Math.max(.12,.8-v*.029)*(formation(G.i,v)===4?.64:1)
 }
 function burst(q,size,color){if(data.lowFX&&size<100)return;G.fx.push({x:q.x,y:q.y,size,color,t:.38,life:.38})}
+function hurt(m,amount){const shield=Math.min(m.shield||0,amount);if(shield)m.shield-=shield;const dealt=Math.min(Math.max(0,m.hp),amount-shield);m.hp-=amount-shield;return dealt}
 function shoot(p,m){
  let k=p.k,[heavy,fast,utility]=ranks(p),dmg=guns[k][3]*power[heavy];
  if(!k)dmg*=1+(level()-1)*.03+stat(0)/100+data.skill[0]*.05;
  if(k===5&&m.k===4)dmg*=[1,1.4,1.9,2.6,3.5][utility];
  if(k===3&&perk(0)||k===5&&perk(3))dmg*=1.25;
  if(k===1&&perk(6)||!k&&perk(7))dmg*=1.3;
- p.shot=G.time;p.angle=Math.atan2(m.y-p.y+18,m.x-p.x);p.wait=guns[k][4]/G.haste/rate[fast]/(G.rallyUntil>G.time?1.5:1);
+ if(G.time>(G.lastShotSound||0)){sound([410,180,720,95,980,260][k],.045);G.lastShotSound=G.time+.16}p.shot=G.time;p.angle=Math.atan2(m.y-p.y+18,m.x-p.x);p.wait=guns[k][4]/G.haste/rate[fast]/(G.rallyUntil>G.time?1.5:1);
  let color=['#8bffce','#ffd56a','#64edff','#ff8842','#bbfaff','#ff99f1'][k];
  function hit(a,b,scale){
- const before=b.hp;let hitDamage=dmg*scale*(b.k===2&&b.hp>b.max*.5&&k!==5?(perk(8)?.83:.66):1);if(b.shield>0){const absorbed=Math.min(b.shield,hitDamage);b.shield-=absorbed;hitDamage-=absorbed}b.hp-=hitDamage;
- p.damage=(p.damage||0)+Math.max(0,before-Math.max(0,b.hp));
+ const dealt=hurt(b,dmg*scale*(b.k===2&&b.hp>b.max*.5&&k!==5?(perk(8)?.83:.66):1));p.damage=(p.damage||0)+dealt;if(b.hp<=0)p.kills=(p.kills||0)+1;if(data.damageNumbers&&!data.lowFX&&dealt>0)G.fx.push({x:b.x,y:b.y-25,text:Math.round(dealt),color,t:.55,life:.55});
  if(k===4)b.slow=2+(perk(1)?1:0);
  G.fx.push({x:a.x,y:a.y-(a===p?32:8),u:b.x,v:b.y-8,t:.13,life:.13,color})
  }
@@ -363,7 +363,7 @@ function shoot(p,m){
  if(k===3){
   let radius=[81,96,112,130,155][utility];burst(m,radius,color);
   for(let b of G.mobs)if(b!==m&&b.hp>0&&dist(b,m)<radius){
-   p.damage+=Math.min(b.hp,dmg*.76);b.hp-=dmg*.76
+   p.damage+=hurt(b,dmg*.76);if(b.hp<=0)p.kills=(p.kills||0)+1
   }
  }
  if(k===4)for(let b of G.mobs)if(dist(b,m)<72){
@@ -372,9 +372,9 @@ function shoot(p,m){
  }
 }
 function finish(win){
- G.over=true;delete data.checkpoint;data.records??={};const record=data.records[G.i]??={wins:0,bestHP:0,bestWave:0};record.bestWave=Math.max(record.bestWave,G.wave);if(win){record.wins++;record.bestHP=Math.max(record.bestHP,G.hp)};let stars=win?1+Number(G.hp>=15)+Number(G.hp===20):0,extra=Math.max(0,stars-(data.stars[G.i]||0))*7;
+ G.over=true;delete data.checkpoint;data.records??={};const record=data.records[(G.mode==='campaign'?'':G.mode+':')+G.i]??={wins:0,bestHP:0,bestWave:0};record.bestWave=Math.max(record.bestWave,G.wave);if(win){record.wins++;record.bestHP=Math.max(record.bestHP,G.hp)};let stars=win?1+Number(G.hp>=(G.challenge?8:15))+Number(G.hp===(G.challenge?10:20)):0,extra=Math.max(0,stars-(data.stars[G.i]||0))*7;
  if(G.mode==='endless'){data.survivalBest=Math.max(data.survivalBest||0,G.wave);extra=0}else if(G.challenge){data.challengeWins??={};extra=win&&!data.challengeWins[G.i]?25:0;if(win)data.challengeWins[G.i]=true}else data.stars[G.i]=Math.max(stars,data.stars[G.i]||0);data.scrap+=extra;save();sound(win?950:110,.6);
- modal.innerHTML=`<label>${worlds[G.w][0]} • Sector ${G.i+1}</label><h2>${win?(G.i===39?'Frontier secured':'Sector secured'):'Reactor lost'}</h2><h2 class=gold>${'★'.repeat(stars)}</h2><p>+${G.xp} XP · +${extra} scrap</p><p>Wave ${G.wave}/12 · ${G.hp}/20 integrity · ${G.units.length} units deployed</p>${G.drops.map(gearText).join('')}<p>${win&&G.mode==='campaign'&&G.i<39?btn('Next sector','start(G.i+1)','go'):''} ${btn('Retry',`start(G.i,'${G.mode||'campaign'}')`)} ${btn('Gear','locker()')} ${btn('Chart','home()')}</p>${volatile?'Session only • storage unavailable':''}`;modal.showModal()
+ modal.innerHTML=`<label>${worlds[G.w][0]} • Sector ${G.i+1}</label><h2>${win?(G.i===39?'Frontier secured':'Sector secured'):'Reactor lost'}</h2><h2 class=gold>${'★'.repeat(stars)}</h2><p>+${G.xp} XP · +${extra} scrap</p><p>Wave ${G.wave}${G.mode==='endless'?'':'/12'} · ${G.hp}/${G.challenge?10:20} integrity · ${G.units.length} units deployed</p>${G.drops.map(gearText).join('')}<p>${win&&G.mode==='campaign'&&G.i<39?btn('Next sector','start(G.i+1)','go'):''} ${btn('Retry',`start(G.i,'${G.mode||'campaign'}')`)} ${btn('Gear','locker()')} ${btn('Chart','home()')}</p>${volatile?'Session only • storage unavailable':''}`;modal.showModal()
 }
 function step(dt){
  G.time+=dt;
@@ -600,6 +600,7 @@ function draw(){
  for(let m of G.mobs)bug(m);
  for(let f of G.fx){
  ctx.globalAlpha=f.t/f.life;
+ if(f.text!==undefined){ctx.fillStyle=f.color;ctx.font='bold 15px system-ui';ctx.textAlign='center';ctx.fillText(String(f.text),f.x,f.y-28*(1-f.t/f.life));continue}
  if(f.size){if(data.lowFX&&f.size<100)continue;let r=f.size*(1-f.t/f.life);oval(f.x,f.y,r,r,f.color+'45',f.color,4);glow(f.x,f.y,Math.max(1,r*1.45),f.color+'af');
  if(!data.lowFX)for(let j=0;j<8;j++){let a=j*.785+f.x,d=r*(1.1+.4*Math.sin(j));box(f.x+d*Math.cos(a),f.y+d*Math.sin(a),4,3,'#fff5c8')}}
  else{line([[f.x,f.y],[f.u,f.v]],f.color,6);line([[f.x,f.y],[f.u,f.v]],'white',2)}
