@@ -33,6 +33,7 @@ jobs:
           node test-tactics.js
           node test-battle-ui.js
           node test-aim-projectiles.js
+          node test-save-recovery.js
           node test-battle-navigation.js
           node test-mastery.js
           mkdir -p android/app/src/main/assets
