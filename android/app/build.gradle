@@ -1,4 +1,4 @@
 plugins { id 'com.android.application' }
 android { namespace 'com.riftwatch.game'; compileSdk 35
- defaultConfig { applicationId 'com.riftwatch.game'; minSdk 23; targetSdk 35; versionCode 3; versionName '0.1.2' }
+ defaultConfig { applicationId 'com.riftwatch.game'; minSdk 23; targetSdk 35; versionCode 4; versionName '0.1.3' }
 }
