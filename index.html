@@ -527,7 +527,7 @@ function autoAdvance(dt){
 }
 function rally(){if(!G||!G.active||G.paused||G.over||level()<5||G.rallyUsed===G.wave)return;G.rallyUsed=G.wave;const spec=battleCommander();G.rallyUntil=G.time+spec.duration;note(spec.title+' rally • +'+Math.round((spec.rate-1)*100)+'% fire rate');sound(880);controls()}
 function pauseGame(){
- if(!G||G.over||G.paused||benchBackup)return;checkpoint();G.paused=true;
+ if(!G||G.over||G.paused||benchBackup)return;checkpoint();G.paused=true;hud();
  modal.innerHTML=`<h2>${maps[G.i][2]}</h2><p>Gun selection and upgrades freeze combat. Choose two paths, one up to tier 4 and the other up to tier 2. Each special path tier adds 4.5% base range. Auto waits four seconds between waves and stops before bosses. Selecting a unit or building holds the countdown.</p><p>${btn(data.sound?'Mute':'Enable sound','data.sound=!data.sound;save();refreshPause()')} ${btn(data.lowFX?'Full effects':'Reduced effects','data.lowFX=!data.lowFX;save();refreshPause()')} ${btn(data.damageNumbers?'Hide damage':'Show damage','data.damageNumbers=!data.damageNumbers;save();refreshPause()')}</p>${btn('Diagnostics','diagnostics()')} ${btn('Resume','G.paused=false;modal.close()','go')} ${btn('Restart wave','restartWave()','',!canRestartWave())} ${btn('Restart sector',`requestBattle(G.i,'${G.mode||'campaign'}')`)} ${btn('Suspend to chart','sector(G.w)')}`;modal.showModal()
 }
 function refreshPause(){modal.close();G.paused=false;pauseGame()}
@@ -772,7 +772,7 @@ function hud(){
  const maxHp=periodicSpec(G.mode)?.integrity??(G.challenge?10:20);
  const wave=G.wave+(G.mode==='endless'?' / ∞':' / 12');
  const boss=G.active?G.mobs.find(m=>m.k===4):null;
- let phase=G.over?'Finished':G.paused?'Paused':G.selected||G.draft||G.pick?'Planning':G.active?(boss?'Boss':'Defending'):G.auto&&G.wave?(!G.pilot&&G.wave%6===5?'Boss ready':'Next in '+Math.ceil(Math.max(0,G.delay||0))+'s'):'Ready';
+ let phase=G.over?'Finished':G.paused?'Paused':G.selected||G.draft||G.pick?'Planning':G.active?(boss?'Boss':'Defending'):G.auto&&(G.wave>0||G.pilot&&G.hero)?(!G.pilot&&G.wave%6===5?'Boss ready':'Next in '+Math.ceil(Math.max(0,G.delay||0))+'s'):'Ready';
  const detail=[];
  if(G.active){
   detail.push((G.count+G.mobs.length)+' left');
@@ -900,6 +900,7 @@ function restartWave(){
  const snap=waveRestart,removed=new Set(G.drops.filter(g=>g.id>snap.uid).map(g=>g.id));
  Object.assign(G,{rallyUsed:undefined,rallyUntil:undefined,pilotClock:0},JSON.parse(snap.state));
  G.hero=G.units.find(p=>p.k===0)||null;
+ motionByBattle.delete(G);
  Object.assign(G,{mobs:[],fx:[],delay:0,until:0,selected:null,draft:null,pick:null,aim:false,paused:false,lastCheckpoint:G.time,lastPop:0,lastShotSound:0});
  data.xp=snap.xp;data.gear=data.gear.filter(g=>!removed.has(g.id));data.lootPity=snap.pity;data.collection=JSON.parse(snap.collection);data.mastery=JSON.parse(snap.mastery);
  modal.close();note('Wave '+G.wave+' restarted');checkpoint();controls();
@@ -931,11 +932,11 @@ function hurt(m,amount,channel){
 }
 // Aiming is cosmetic between shots; target priority and damage still resolve on the existing tick.
 const trackingTargets=new WeakMap();
-function aimBearing(p,m){
+function aimBearing(p,m,side=p.barrelSide??1){
  const pivotY=p.y-18;
  const dx=m.x-p.x,dy=m.y-8-pivotY;
  // The twin mount alternates barrels; compensate the lateral offset rather than shooting between them.
- const offset=p.k===1?(p.barrelSide??1)*8:0;
+ const offset=p.k===1?side*8:0;
  return Math.atan2(dy,dx)-Math.asin(Math.max(-1,Math.min(1,offset/Math.max(1,Math.hypot(dx,dy)))));
 }
 function trackAim(p,dt){
@@ -945,7 +946,7 @@ function trackAim(p,dt){
   trackingTargets.set(p,lock);
  }
  if(!lock.target)return;
- const goal=aimBearing(p,lock.target),a=Number.isFinite(p.angle)?p.angle:0;
+ const goal=aimBearing(p,lock.target,p.k===1?-(p.barrelSide??-1):0),a=Number.isFinite(p.angle)?p.angle:0;
  const delta=Math.atan2(Math.sin(goal-a),Math.cos(goal-a));
  const travel=(p.k===3||p.k===5?9:14)*dt;
  p.angle=a+Math.max(-travel,Math.min(travel,delta));
@@ -957,7 +958,10 @@ function shoot(p,m){
  if(k===5&&m.k===4)dmg*=[1,1.4,1.9,2.6,3.5][utility];
  if(k===3&&perk(0)||k===5&&perk(3))dmg*=1.25;
  if(k===1&&perk(6)||!k&&perk(7))dmg*=1.3;
- if(G.time>(G.lastShotSound||0)){sound([410,180,720,95,980,260,120,560,820][k],.045);G.lastShotSound=G.time+.16}p.shot=G.time;if(k===1)p.barrelSide=-(p.barrelSide??-1);p.angle=aimBearing(p,m);p.wait=guns[k][4]/G.haste/rate[fast]/(G.rallyUntil>G.time?battleCommander().rate:1);
+ if(G.time>(G.lastShotSound||0)){sound([410,180,720,95,980,260,120,560,820][k],.045);G.lastShotSound=G.time+.16}p.shot=G.time;if(k===1)p.barrelSide=-(p.barrelSide??-1);p.angle=aimBearing(p,m);
+ const view=visualState();
+ view.fire.set(p,{clock:view.clock,angle:p.angle,side:p.barrelSide});
+ p.wait=guns[k][4]/G.haste/rate[fast]/(G.rallyUntil>G.time?battleCommander().rate:1);
  let color=['#8bffce','#ffd56a','#64edff','#ff8842','#bbfaff','#ff99f1','#ff7733','#a5ff48','#e2ceff'][k];
  function hit(a,b,scale){
  const dealt=hurt(b,dmg*scale*(G.mode!=='challenge'&&b.k===2&&b.hp>b.max*.5&&k!==5?(perk(8)?.83:.66):1),GUN_DAMAGE_CHANNEL[k]);p.damage=(p.damage||0)+dealt;if(b.hp<=0)creditKill(p);if(data.damageNumbers&&!data.lowFX&&dealt>0)G.fx.push({x:b.x,y:b.y-25,text:Math.round(dealt),color,t:.55,life:.55});
@@ -965,8 +969,13 @@ function shoot(p,m){
  const from=a===p?turretMuzzle(p,p.angle):{x:a.x,y:a.y-8};
  const length=Math.hypot(b.x-from.x,b.y-8-from.y);
  const beam=a!==p||k===2||k===5||k===8;
- const life=beam?.10:Math.max(.058,Math.min(.16,length/(k===3?1120:k===6?1640:2300)));
- G.fx.push({x:from.x,y:from.y,u:b.x,v:b.y-8,t:life,life,color,weapon:k,chain:a!==p})
+ const life=beam?.10:Math.max(.10,Math.min(.18,length/(k===3?1020:k===6?1480:1900)));
+ const view=visualState();
+ // Real presentation time, not game speed. Keep one pending update per shot,
+ // with a hard queue limit during bursts and never add these effects to saves.
+ const effect={x:from.x,y:from.y,u:b.x,v:b.y-8,t:life,life,color,weapon:k,chain:a!==p,start:view.clock,seen:false};
+ if(view.shots.length===256)view.shots.shift();
+ view.shots.push(effect);
  }
  hit(p,m,1);
  if(k===6){for(const b of G.mobs)if(b!==m&&b.hp>0&&dist(b,p)<range(p)&&dist(b,m)<65+utility*15)hit(p,b,.65);burst(m,40+utility*10,color)}
@@ -1148,12 +1157,41 @@ function terrain(){
  glow(18,242,100,'#ff502794');glow(1080,242,94,'#38ffe784');
  ctx=main
 }
+const motionByBattle=new WeakMap();
+function visualState(){
+ let view=motionByBattle.get(G);
+ if(!view){view={clock:0,shots:[],fire:new WeakMap(),headings:new WeakMap()};motionByBattle.set(G,view)}
+ return view
+}
+function approachAngle(from,to,limit){
+ const delta=Math.atan2(Math.sin(to-from),Math.cos(to-from));
+ return from+Math.max(-limit,Math.min(limit,delta));
+}
+function smoothHeading(view,obj,angle,speed){
+ const last=view.headings.get(obj);
+ if(!last){view.headings.set(obj,{angle,at:view.clock});return angle}
+ const dt=Math.min(.075,Math.max(0,view.clock-last.at));
+ last.angle=approachAngle(last.angle,angle,speed*dt);last.at=view.clock;return last.angle
+}
+function drawShots(view){
+ let write=0;
+ for(const f of view.shots){
+  if(!f.seen){f.seen=true;f.start=view.clock}
+  const elapsed=view.clock-f.start;
+  if(elapsed>=f.life)continue;
+  view.shots[write++]=f;
+  ctx.globalAlpha=1-elapsed/f.life;
+  drawShotTrail(f,elapsed/f.life);
+ }
+ view.shots.length=write;
+}
 const TURRET_REACH=[44,48,37,48,45,62,41,41,37];
 function turretAngle(p,angle=p.angle){return Number.isFinite(angle)?angle:0}
 function turretRecoil(p){
  if(data.lowFX||impactReduced?.matches||!Number.isFinite(p.shot))return 0;
- const age=G.time-p.shot;
- return age>=0?5*Math.max(0,1-age/.13):0
+ const view=motionByBattle.get(G),fire=view?.fire.get(p);
+ const age=fire?view.clock-fire.clock:G.time-p.shot;
+ return age>=0?5*Math.max(0,1-age/.13)**2:0
 }
 function turretMuzzle(p,angle=p.angle){
  if(p.k===8)return {x:p.x,y:p.y-55};
@@ -1161,7 +1199,7 @@ function turretMuzzle(p,angle=p.angle){
  const cos=Math.cos(dir),sin=Math.sin(dir);
  return {x:p.x+cos*reach-sin*side,y:p.y-18+sin*reach+cos*side}
 }
-function unit(p){
+function unit(p,view=null){
  const k=p.k,a=worlds[G.w][1],c=['#79ffd4','#ffbf55','#4cdfff','#ff835d','#b7fcff','#ff89ea','#ff7733','#a5ff48','#e2ceff'][k];
  ctx.save();ctx.translate(p.x,p.y);
  oval(0,4,38,25,'#0a1524',p.mod===1?'#ffcb63':p.mod===2?'#bc88ff':p.mod===3?'#7dffce':a,3);
@@ -1175,8 +1213,15 @@ function unit(p){
  if(k===8){
   line([[0,-12],[0,-55]],c,7);oval(0,-55,13,10,c);oval(0,-55,22,17,null,c+'99',2);
  }else{
-  const recoil=turretRecoil(p), tip=TURRET_REACH[k]??44;
-  ctx.save();ctx.translate(0,-18);ctx.rotate(turretAngle(p));ctx.translate(-recoil,0);
+  const fire=view?.fire.get(p);
+  if(fire&&!fire.presented){fire.presented=true;fire.clock=view.clock}
+  const recoil=turretRecoil(p),tip=TURRET_REACH[k]??44;
+  const fresh=fire&&view.clock-fire.clock<.04;
+  const bearing=turretAngle(p);
+  let angle=bearing;
+  if(view&&fresh){angle=fire.angle;view.headings.set(p,{angle,at:view.clock})}
+  else if(view)angle=smoothHeading(view,p,bearing,k===3||k===5?13:19);
+  ctx.save();ctx.translate(0,-18);ctx.rotate(angle);ctx.translate(-recoil,0);
   if(k===2||k===4){
    // Existing emitter silhouettes, authored upright, now rotate with aim.
    ctx.rotate(Math.PI/2);
@@ -1203,14 +1248,14 @@ function unit(p){
  else line([[-10,21],[0,27],[10,21]],c,4);
  ctx.restore()
 }
-function bug(m){
+function bug(m,view=null){
  let s=[1,.81,1.28,1,1.75][m.k],c=m.slow>0?'#71ffff':['#f65243','#ff9d36','#b67868','#dc70ff','#ff324d'][m.k];
  ctx.save();ctx.translate(m.x,m.y);ctx.scale(s,s);
- oval(3,3,21,11,'#080a1666');ctx.translate(0,-7);ctx.rotate(m.angle);
+ oval(3,3,21,11,'#080a1666');ctx.translate(0,-7);ctx.rotate(view?smoothHeading(view,m,m.angle,18):m.angle);
  if(atlas?.width){
   const id=m.k===2&&m.hp<=m.max*.5?5:m.k;
   if(m.slow>0)oval(0,0,23,20,'#46dcff70','#8dfaff',2);
-  ctx.rotate(Math.sin(m.d/5)*.085);ctx.scale(1+Math.sin(m.d/6)*.035,1-Math.sin(m.d/6)*.035);if(quality()>=2&&m.k===4)glow(0,0,36,c+'55');
+  if(!data.lowFX&&!impactReduced?.matches){const phase=view?view.clock*15+m.d*.03:m.d/5;const w=Math.sin(phase)*.035;ctx.rotate(w*2);ctx.scale(1+w,1-w)}if(quality()>=2&&m.k===4)glow(0,0,36,c+'55');
   ctx.drawImage(atlas,id*128,960,128,128,-23,-23,46,46)
  }else{
  for(let j=-1;j<=1;j++)for(let h of [-1,1])line([[j*8,0],[j*11,h*13],[j*12+Math.sin(m.d/6+j)*4,h*17]],'#171120',3);
@@ -1248,13 +1293,13 @@ function impactFeedback(strong=false){
   else if(typeof navigator!=='undefined')navigator.vibrate?.(strong?25:12)
  }catch(_){}
 }
-function drawShotTrail(f){
+function drawShotTrail(f,progress=1-f.t/f.life){
  const {x,y,u,v}=f;
  if(!Number.isFinite(x)||!Number.isFinite(y)||!Number.isFinite(u)||!Number.isFinite(v))return;
  const k=f.weapon,dx=u-x,dy=v-y,L=Math.hypot(dx,dy);
  if(L<1)return;
  const q=quality(),reduced=data.lowFX||impactReduced?.matches||q===0;
- const a=Math.max(0,Math.min(1,1-f.t/f.life)),hi=q>=2;
+ const a=Math.max(0,Math.min(1,progress)),hi=q>=2;
  const nx=-dy/L,ny=dx/L;
  const at=(t,o=0)=>[x+dx*t+nx*o,y+dy*t+ny*o];
  const stroke=(h,tail,w,o=0)=>line([at(Math.max(0,h-tail),o),at(h,o)],f.color,w);
@@ -1266,7 +1311,7 @@ function drawShotTrail(f){
   return;
  }
  if(k===8){line([at(0),at(1)],f.color,2);if(hi&&!reduced){const tip=at(.2+a*.8);oval(tip[0],tip[1],10,6,null,f.color,1.5)}return}
- const h=Math.min(1,.05+a*1.22),size=k===3?5:k===4?3.8:k===7?3.2:k===6?4:2.5;
+ const h=.06+a*.94,size=k===3?5:k===4?3.8:k===7?3.2:k===6?4:2.5;
  ctx.globalAlpha=Math.min(1,1.35-a*.75);
  stroke(h,k===1?.16:k===3?.33:k===6?.31:.23,reduced?2:size);
  if(reduced)return;
@@ -1275,7 +1320,7 @@ function drawShotTrail(f){
  else if(hi){const tip=at(h);oval(tip[0],tip[1],size,size,null,f.color,1.5)}
 }
 function draw(){
- const feel=battleFeel.get(G), feelTime=performance.now();
+ const view=visualState(),feel=battleFeel.get(G), feelTime=performance.now();
  const now=performance.now(), shake=G.impactUntil>now&&!G.paused&&!G.over&&!G.draft&&!data.lowFX&&!impactReduced?.matches&&(data.screenShake===1||data.screenShake===2);
  if(shake){
   const gain=Math.min(1,(G.impactUntil-now)/160)*(data.screenShake===2?5:2.5);
@@ -1283,9 +1328,9 @@ function draw(){
  }
  if(shake)ctx.drawImage(bg,-5,-5,1110,520);else ctx.drawImage(bg,0,0,1100,510);scenery();
  if(data.colourAid===true){ctx.save();ctx.setLineDash([15,10]);line(maps[G.i][0],'#07121b',6);line(maps[G.i][0],'#fff7cf',3);ctx.restore()}
- if(!data.lowFX)for(let i=1;i<=[0,32,64,120][quality()];i++){
- let x=(i*737+G.time*8)%1100,y=510-(i*397+G.time*(13+i%11))%510;
- ctx.globalAlpha=.5+.35*Math.sin(G.time*2+i);box(x,y,i%3+1,3,worlds[G.w][1])
+ if(!data.lowFX&&!impactReduced?.matches)for(let i=1;i<=[0,32,64,120][quality()];i++){
+ let x=(i*737+view.clock*8)%1100,y=510-(i*397+view.clock*(13+i%11))%510;
+ ctx.globalAlpha=.5+.35*Math.sin(view.clock*2+i);box(x,y,i%3+1,3,worlds[G.w][1])
  }
  ctx.globalAlpha=1;
  const d=G.draft||G.selected;
@@ -1303,11 +1348,15 @@ function draw(){
  for(let p of G.units)if(p!==G.draft?.move){
   const masteryTrim=weaponMasteryTrim(p.k);
   const age=feelTime-(feel?.build.get(p)??-Infinity);
-  if(age<420&&!data.lowFX&&!impactReduced?.matches){const t=age/420;oval(p.x,p.y+4,25+23*t,16+16*t,null,'#83f6ce',2);ctx.save();ctx.translate(p.x,p.y);const rise=.78+.22*Math.min(1,t*2);ctx.scale(rise,rise);ctx.translate(-p.x,-p.y);oval(p.x,p.y+4,38,28,'#070e1c',masteryTrim||'#92aabd',masteryTrim?3:2);unit(p);ctx.restore()}
-  else{oval(p.x,p.y+4,38,28,'#070e1c',masteryTrim||'#92aabd',masteryTrim?3:2);unit(p)}
+  if(age>=0&&age<420&&!data.lowFX&&!impactReduced?.matches){
+   const t=age/420,ease=1-(1-t)**3;
+   ctx.globalAlpha=1-t;oval(p.x,p.y+4,25+26*ease,16+18*ease,null,'#83f6ce',2);ctx.globalAlpha=1
+  }
+  oval(p.x,p.y+4,38,28,'#070e1c',masteryTrim||'#92aabd',masteryTrim?3:2);unit(p,view)
  }
  if(G.draft&&d.k>=0){ctx.globalAlpha=.72;unit(d);ctx.globalAlpha=1}
- for(let m of G.mobs)bug(m);
+ for(let m of G.mobs)bug(m,view);
+ drawShots(view);
  for(let f of G.fx){
  ctx.globalAlpha=f.t/f.life;
  if(f.text!==undefined){ctx.fillStyle=f.color;ctx.font='bold 15px system-ui';ctx.textAlign='center';ctx.fillText(String(f.text),f.x,f.y-28*(1-f.t/f.life));continue}
@@ -1317,7 +1366,7 @@ function draw(){
  }ctx.globalAlpha=1;if(shake)ctx.restore();drawFeel(feel,feelTime);hud()
 }
 
-const diag={version:'0.1.10',started:new Date().toISOString(),frames:[],events:[],errors:[],counts:{},benchmark:null};
+const diag={version:'0.1.11',started:new Date().toISOString(),frames:[],events:[],errors:[],counts:{},benchmark:null};
 function diagEvent(type,detail){diag.counts[type]=(diag.counts[type]||0)+1;if(diag.events.length>=80)diag.events.shift();diag.events.push({type,detail,t:Math.round(performance.now())})}
 function diagError(e){if(diag.errors.length<30)diag.errors.push(String(e).slice(0,500))}
 if(typeof window.addEventListener==='function'){window.addEventListener('error',e=>diagError(e.message));window.addEventListener('unhandledrejection',e=>diagError(e.reason));}
@@ -1405,13 +1454,21 @@ function benchRendered(now){
  benchPhase.lastDraw=now;benchPhase.renderedFrames++;
 }
 
-let last=performance.now(),lastDraw=0;
+let last=performance.now(),nextDraw=0,drawCap=-1,drawBattle=null;
+function paintDue(now,cap){
+ if(drawBattle!==G||cap!==drawCap){drawBattle=G;drawCap=cap;nextDraw=now}
+ if(!cap)return true;
+ const period=1000/cap;
+ if(now+.3<nextDraw)return false;
+ nextDraw+=Math.max(1,Math.floor((now-nextDraw)/period)+1)*period;
+ return true
+}
 function frame(now){
  if(G&&!G.paused&&!G.over&&now>last){if(benchPhase){benchPhase.rafSamples++;benchPhase.rafTotalMs+=now-last}diag.frames.push(Math.round((now-last)*100)/100);if(diag.frames.length>18000)diag.frames.shift()}benchTick(now);
  if(G&&!G.paused&&!G.over){
- let elapsed=Math.max(0,Math.min(.12,(now-last)/1000));pilotTick(elapsed);const remaining=autoAdvance(elapsed);let dt=G.draft||G.pick||G.selected?0:remaining*G.speed;
+ let elapsed=Math.max(0,Math.min(.12,(now-last)/1000));visualState().clock+=Math.min(.05,elapsed);pilotTick(elapsed);const remaining=autoAdvance(elapsed);let dt=G.draft||G.pick||G.selected?0:remaining*G.speed;
  while(dt>0&&!G.over){const slice=Math.min(dt,1/60);step(slice);dt-=slice}
- if(!G.over&&(!data.fpsLimit||now-lastDraw>=1000/data.fpsLimit-1)){draw();lastDraw=now;benchRendered(now)}
+ if(!G.over&&paintDue(now,data.fpsLimit||0)){draw();benchRendered(now)}
  }
  campaignPilotTick(now);scoreTick();last=now;requestAnimationFrame(frame)
 }
