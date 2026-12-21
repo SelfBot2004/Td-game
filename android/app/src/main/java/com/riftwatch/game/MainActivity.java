@@ -82,6 +82,13 @@ public class MainActivity extends Activity {
   },"riftwatch-save-file").start();
  }
  public class DiagnosticsBridge {
+ @android.webkit.JavascriptInterface public void keepQAScreenOn(boolean enabled){
+  runOnUiThread(()->{
+   if(isFinishing()||isDestroyed()||!GAME_PAGE.equals(game.getUrl()))return;
+   int flag=android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON;
+   if(enabled)getWindow().addFlags(flag);else getWindow().clearFlags(flag);
+  });
+ }
  @android.webkit.JavascriptInterface public void importProgress(){runOnUiThread(()->chooseSaveFile(OPEN_SAVE,null));}
  @android.webkit.JavascriptInterface public void exportProgress(String raw){runOnUiThread(()->chooseSaveFile(CREATE_SAVE,raw));}
 
@@ -94,7 +101,7 @@ public class MainActivity extends Activity {
  }
  private void immersive(){getWindow().getDecorView().setSystemUiVisibility(5894);}
  @Override public void onWindowFocusChanged(boolean focus){super.onWindowFocusChanged(focus);if(focus)immersive();}
- @Override protected void onPause(){game.evaluateJavascript("if(typeof checkpoint==='function')checkpoint()",null);game.onPause();super.onPause();}
+ @Override protected void onPause(){game.evaluateJavascript("if(typeof checkpoint==='function')checkpoint()",null);game.onPause();getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);super.onPause();}
  @Override protected void onResume(){super.onResume();if(game!=null)game.onResume();}
  @Override public void onBackPressed(){game.evaluateJavascript("if(typeof navigateBack==='function')navigateBack()",null);}
 }

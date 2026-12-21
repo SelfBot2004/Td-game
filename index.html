@@ -284,7 +284,7 @@ function startupJingle(){if(!data.sound||!window.AudioContext)return;try{audio??
 function dismissIntro(){const e=$('introOverlay');if(e)e.remove()}
 function showIntro(){if(introSeen||typeof document.createElement!=='function'||!document.body)return;introSeen=true;const e=document.createElement('div');e.id='introOverlay';e.className='introOverlay';e.innerHTML='<div class="planetArt"></div><svg class="flyship" aria-hidden="true" focusable="false" viewBox="0 0 160 60"><path d="M5 30L55 22 78 5 102 21 151 30 102 39 78 55 55 38Z" fill="#698b9f" stroke="#c4e8ef" stroke-width="1.5"/><path d="M38 26L8 30 38 34" fill="#83f6ce"/><path d="M64 26L105 30 64 34Z" fill="#83f6ce"/><path d="M4 30H-40" stroke="#83f6ce" stroke-width="3"/></svg><div class="introLogo"><svg viewBox="0 0 100 100"><path d="M50 4 92 25 85 72 50 96 15 72 8 25Z" fill="#101f30" stroke="#83f6ce" stroke-width="4"/><path d="M54 13 28 53 47 53 40 87 75 40 55 40Z" fill="#83f6ce"/></svg><h1>RIFT<span style="color:#83f6ce">WATCH</span></h1><label>Frontier defence</label></div><button class="introSkip" onclick="dismissIntro()">Skip ›</button>';document.body.appendChild(e);e.addEventListener('pointerdown',()=>startupJingle(),{once:true});setTimeout(dismissIntro,3000)}
 function home(){
- screen(`<section class="titleScene"><div class="planetArt"></div><svg class="flyship" viewBox="0 0 160 60"><path d="M5 30L55 22 78 5 102 21 151 30 102 39 78 55 55 38Z" fill="#698b9f" stroke="#c4e8ef" stroke-width="1.5"/><path d="M38 26L8 30 38 34" fill="#83f6ce"/><path d="M64 26L105 30 64 34Z" fill="#83f6ce"/><path d="M4 30H-40" stroke="#83f6ce" stroke-width="3"/></svg><div><svg class="brandMark" aria-hidden="true" focusable="false" viewBox="0 0 100 100"><path d="M50 4 92 25 85 72 50 96 15 72 8 25Z" fill="#101f30" stroke="#83f6ce" stroke-width="4"/><path d="M54 13 28 53 47 53 40 87 75 40 55 40Z" fill="#83f6ce"/><path d="M15 30 28 35M85 30 72 35" stroke="#ffca62" stroke-width="4"/></svg><label>Frontier defence • 01</label><h1>RIFT<span style="color:#83f6ce">WATCH</span></h1><p>Defend the frontier. Build your arsenal. Conquer ten worlds.</p><small>COMMANDER LV ${level()} · ★ ${total()} / 120</small></div><div class="titleActions">${btn('PLAY CAMPAIGN','worldSelect()','go')}${suspendedBattleCard()}${campaignAction()}${btn('Commander & arsenal','locker()')}${btn('Survival & challenges','modes()')}${btn('Settings & diagnostics','settingsMenu()')}</div></section>`)
+ screen(`<section class="titleScene"><div class="planetArt"></div><svg class="flyship" viewBox="0 0 160 60"><path d="M5 30L55 22 78 5 102 21 151 30 102 39 78 55 55 38Z" fill="#698b9f" stroke="#c4e8ef" stroke-width="1.5"/><path d="M38 26L8 30 38 34" fill="#83f6ce"/><path d="M64 26L105 30 64 34Z" fill="#83f6ce"/><path d="M4 30H-40" stroke="#83f6ce" stroke-width="3"/></svg><div><svg class="brandMark" aria-hidden="true" focusable="false" viewBox="0 0 100 100"><path d="M50 4 92 25 85 72 50 96 15 72 8 25Z" fill="#101f30" stroke="#83f6ce" stroke-width="4"/><path d="M54 13 28 53 47 53 40 87 75 40 55 40Z" fill="#83f6ce"/><path d="M15 30 28 35M85 30 72 35" stroke="#ffca62" stroke-width="4"/></svg><label>Frontier defence • 01</label><h1>RIFT<span style="color:#83f6ce">WATCH</span></h1><p>Defend the frontier. Build your arsenal. Conquer ten worlds.</p><small>COMMANDER LV ${level()} · ★ ${total()} / 120</small></div><div class="titleActions">${btn('PLAY CAMPAIGN','worldSelect()','go')}${suspendedBattleCard()}${campaignAction()}${btn('Commander & arsenal','locker()')}${btn('Survival & challenges','modes()')}${btn('Settings & diagnostics','settingsMenu()')}${btn('Run quick QA','beginQuickQA()')}</div></section>`)
 }
 function worldSelect(){
  screen(`<div class="menuNav"><div><label>Campaign / galaxy chart</label><h2>Choose your world</h2></div><strong class="gold">★ ${total()} / 120</strong>${btn('‹ Title','home()')}</div><div class="worldGrid">${worlds.map(([n,c,,item,t],i)=>{let cleared=maps.slice(i*4,i*4+4).filter((_,j)=>data.stars[i*4+j]).length;return `<button class="world worldTile ${unlocked(i*4)?'':'locked'}" style="--sky:${c}" onclick="sector(${i})"><label>${String(i+1).padStart(2,'0')} · ${t}</label><b>${n}</b><small>${unlocked(i*4)?cleared+' / 4 cleared':('Locked · Clear sector '+i*4+' in '+worlds[i-1][0])}</small><small class="gold">◆ ${item}</small><div class="progressTrack"><i style="width:${cleared*25}%"></i></div></button>`}).join('')}</div>`)
@@ -371,7 +371,7 @@ function settingsMenu(page=settingsPage){
    [0,1,2].map(v=>btn(['Shake: Off','Shake: Subtle','Shake: Strong'][v],`setAccess('screenShake',${v})`,(data.screenShake??0)===v?'on':'')).join('')+accessToggle('Haptics','haptics'))
  ];
  const dataTools=[section('Saves, tests & training','Save data stays on this device unless you export it.',
-   btn('Diagnostics','diagnostics()')+btn('Export save','exportSave()')+btn('Import save','importSave()')+btn('Field training','help()'))];
+   btn('Run quick QA','beginQuickQA()','go')+btn('Diagnostics','diagnostics()')+btn('Export save','exportSave()')+btn('Import save','importSave()')+btn('Field training','help()'))];
  const tabs=settingsPages.map((label,i)=>`<button aria-pressed="${i===settingsPage}" class="${i===settingsPage?'on':''}" onclick="settingsMenu(${i})">${label}</button>`).join('');
  screen(`<section class="settingsDeck"><div class="menuNav"><div><label>Game preferences</label><h2>Settings</h2></div>${btn('‹ Title','home()')}</div><div class="settingsTabs" role="group" aria-label="Settings sections">${tabs}</div><div class="settingsContent">${[graphics,controls,effects,dataTools][settingsPage].join('')}</div></section>`);
 }
@@ -505,7 +505,7 @@ function start(i,mode='campaign',resume=false,campaignAuto=false,sectorAuto=fals
  if(campaignAuto&&mode==='campaign'&&!benchBackup){G.campaignPilot=true;G.pilot=true;G.auto=true;G.delay=.8}
  else if(sectorAuto&&!benchBackup){G.pilot=true;G.auto=true;G.delay=1}
  G.maxWave=mode==='endless'?Infinity:12;G.challenge=mode==='challenge';if(G.challenge)G.hp=10;if(rotation)G.hp=rotation.integrity;if(resume){const c=data.checkpoint;if(c&&c.i===i&&c.mode===mode){Object.assign(G,JSON.parse(JSON.stringify(c.state)));restoreBattleOwners(G.mobs,G.units);G.commander=commanderId(c.state.commander);G.hero=G.units.find(p=>p.k===0)||null;G.selected=null;G.draft=null;G.pick=null;G.aim=false;G.paused=false}}sound(480);
- app.innerHTML=`<div id=battle><nav class="battleHud" aria-label="Battle status and controls"><div id=stats><div class=hudStat><small>Integrity</small><strong id=hudIntegrity></strong></div><div class=hudStat><small>Credits</small><strong id=hudCredits></strong></div><div class=hudStat><small>Wave</small><strong id=hudWave></strong></div><div class=hudPhase><small>Phase</small><strong id=hudPhase></strong></div></div><div class=hudOps>${btn(G.speed+'×','data.speed=G.speed=([1,2,3,5][([1,2,3,5].indexOf(G.speed)+1)%4]);save();this.textContent=G.speed+"×"'.replaceAll('"',"'"))}<button id=modeAuto onclick="toggleAuto(this)"></button><button id=modePilot onclick="togglePilot(this)"></button> ${benchBackup?'<button id=benchStop onclick="stopBenchmark()">Stop benchmark</button>':btn('Pause','pauseGame()')}</div><div class=hudDetail><b>${maps[i][2]}</b><span id=hudCombat></span><span id=hudMission></span></div></nav><div id=field><canvas id=play width=1650 height=765></canvas><div id=note></div><div class="deployBanner"><label>RIFTWATCH • ${worlds[G.w][0]}</label><h2>${maps[i][2]}</h2><small>Deploy your defences</small></div></div><footer id=bar></footer></div>`;
+ app.innerHTML=`<div id=battle><nav class="battleHud" aria-label="Battle status and controls"><div id=stats><div class=hudStat><small>Integrity</small><strong id=hudIntegrity></strong></div><div class=hudStat><small>Credits</small><strong id=hudCredits></strong></div><div class=hudStat><small>Wave</small><strong id=hudWave></strong></div><div class=hudPhase><small>Phase</small><strong id=hudPhase></strong></div></div><div class=hudOps>${btn(G.speed+'×','data.speed=G.speed=([1,2,3,5][([1,2,3,5].indexOf(G.speed)+1)%4]);save();this.textContent=G.speed+"×"'.replaceAll('"',"'"))}<button id=modeAuto onclick="toggleAuto(this)"></button><button id=modePilot onclick="togglePilot(this)"></button> ${benchBackup?'<button id=benchStop onclick="stopBenchmark()">Stop test</button>':btn('Pause','pauseGame()')}</div><div class=hudDetail><b>${maps[i][2]}</b><span id=hudCombat></span><span id=hudMission></span></div></nav><div id=field><canvas id=play width=1650 height=765></canvas><div id=note></div><div class="deployBanner"><label>RIFTWATCH • ${worlds[G.w][0]}</label><h2>${maps[i][2]}</h2><small>Deploy your defences</small></div></div><footer id=bar></footer></div>`;
  const scale=[.75,1,1.5,2.8][quality()];$('play').width=Math.round(1100*scale);$('play').height=Math.round(510*scale);ctx=$('play').getContext('2d');ctx.setTransform(scale,0,0,scale,0,0);terrain();note(maps[i][2]);$('play').onpointerdown=tap;$('play').onpointermove=drag;controls();draw()
 }
 function saveBattleMobs(mobs,units){
@@ -851,7 +851,7 @@ function hud(){
  if(G.cd>0)detail.push('Strike '+Math.ceil(G.cd)+'s');
  let mission='';
  if(G.mode==='campaign'&&!G.pilot&&!goalClaimed(data,G.i)){const goal=optionalGoal(G.i,G);mission=goal.label+' '+goal.live}
- if(benchPhase)detail.push('Benchmark '+benchPhase.actualUnits+'/'+benchPhase.targetUnits+' units'+(G.over?' · Waiting for next sector':''));
+ if(benchPhase)detail.push(benchKind==='quick'?'Self-test '+(benchResults.length+1)+'/'+quickPlan.length+' · '+G.units.length+' units':'Benchmark '+benchPhase.actualUnits+'/'+benchPhase.targetUnits+' units'+(G.over?' · Waiting for next sector':''));
  const integrity=$('hudIntegrity');
  if(!integrity){
   const stats=$('stats');
@@ -977,13 +977,14 @@ function restartWave(){
 }
 function launch(){
  if(!G?.hero||G.active||G.over||G.draft||G.pick!=null||G.selected||G.aim||G.paused)return;
- G.active=true;G.delay=0;G.wave++;diagEvent('launch',{wave:G.wave});G.count=countWave(G.wave);G.spawn=0;G.heal=1;rememberWave();checkpoint();controls();sound(310);
+ G.active=true;G.delay=0;G.wave++;if(benchPhase)benchGameplay(benchPhase).wavesStarted++;diagEvent('launch',{wave:G.wave});G.count=countWave(G.wave);G.spawn=0;G.heal=1;rememberWave();checkpoint();controls();sound(310);
  note(G.wave%6===0?'Boss wave • Gear drop':G.wave===2?'Runners incoming':G.wave===3?'Armour • Rail ignores plating':G.wave===5?'Purple medics heal their swarm':'Wave '+G.wave)
 }
 function spawn(){
  let n=G.count--,v=G.wave,k=enemyType(v,n);
  let hp=(36+v*8+v*v*1.12)*(1+G.i*.032)*[1,.68,2,1.3,5.7][k];
  G.mobs.push({x:0,y:255,k,d:0,hp,max:hp,shield:(G.w===9||G.mode!=='campaign'&&v>=4)&&n%7===0?hp*.35:0,regen:G.mode!=='campaign'&&v>=7&&n%9===0,split:G.mode!=='campaign'&&v>=9&&k===0&&n%8===0,speed:([72,129,53,66,44][k]+v)*(G.w===1?.9:G.w===5&&k===1?1.15:1),slow:0,freeze:0,angle:0});
+ if(benchPhase)benchGameplay(benchPhase).spawned++;
  G.spawn=Math.max(.12,.8-v*.029)*(formation(G.i,v)===4?.64:1)
 }
 function burst(q,size,color){if(data.lowFX&&size<100)return;G.fx.push({x:q.x,y:q.y,size,color,t:.38,life:.38})}
@@ -1070,7 +1071,7 @@ function shoot(p,m){
 }
 function rewardCard(g,i){return `<div class="rewardCard ${g.q===3?'legendary':''}" style="--rarity:${colors[g.q]};animation-delay:${Math.min(i,5)*.12}s"><label>◆ ${rarities[g.q]} acquisition</label>${gearText(g)}</div>`}
 function finish(win){
- if(benchBackup){G.over=true;G.active=false;hud();return}
+ if(benchBackup){if(benchPhase)benchPhase.outcome=win?'cleared':'reactor_lost';G.over=true;G.active=false;hud();return}
  const newlyUnlocked=win&&G.mode==='campaign'&&G.i%4===3&&G.i<39&&!data.stars[G.i];
  diagEvent('finish',{win,map:G.i,wave:G.wave});
  const rotation=periodicSpec(G.mode),maxIntegrity=rotation?.integrity??(G.challenge?10:20);
@@ -1115,12 +1116,12 @@ function step(dt){
  m.segment??=0;
  while(m.segment<G.road.length&&m.d>=G.road[m.segment].end)m.segment++;
  let a=G.road[m.segment];
- if(!a){m.leak=true;impactFeedback();G.hp-=m.k===4?20:m.k===2?3:1;continue}
+ if(!a){m.leak=true;if(benchPhase){const metrics=benchGameplay(benchPhase);metrics.leaked++;if(m.k===4)metrics.bossesLeaked++}impactFeedback();G.hp-=m.k===4?20:m.k===2?3:1;continue}
  m.x=a.x+a.dx*(m.d-a.start);m.y=a.y+a.dy*(m.d-a.start);m.angle=Math.atan2(a.dy,a.dx);
  if(heal&&m.k===3)for(let b of G.mobs)if(b.hp>0&&dist(m,b)<115)b.hp=Math.min(b.max,b.hp+b.max*.045)
  }
  G.mobs=G.mobs.filter(m=>!m.leak);
- if(G.hp<=0){G.hp=0;finish(false);return}
+ if(G.hp<=0){G.hp=0;benchWaveOutcome('reactor_lost');finish(false);return}
  G.mobs.sort((a,b)=>b.d-a.d);
  for(let p of G.units)if(p.k>=0){
   if((p.wait-=dt)<=0){
@@ -1133,6 +1134,7 @@ function step(dt){
  }
  const offspring=[];G.mobs=G.mobs.filter(m=>{
  if(m.hp>0)return true;
+ if(benchPhase){const metrics=benchGameplay(benchPhase);metrics.defeated++;if(m.k===4)metrics.bossesDefeated++}
  if(m.split)for(let j=0;j<2;j++)offspring.push({...m,k:1,split:false,regen:false,shield:0,hp:m.max*.25,max:m.max*.25,speed:m.speed*1.35,segment:0,d:Math.max(0,m.d-j*18)});
  if(G.time>(G.lastPop||0)){sound(340+(G.xp%7)*55,.055);G.lastPop=G.time+.12}
  let xp=m.k===4?50:2;G.xp+=xp;data.xp+=xp;G.cash+=m.k===4?50:4;feelKill(m.k===4?50:4);if(G.selected||G.draft){
@@ -1142,10 +1144,11 @@ function step(dt){
  if(m.k===4){let g=roll(G.w,G.mode!=='endless'&&G.i%4===3&&G.wave===12);G.drops.push(g);note(rarities[g.q]+' '+slots[g.s]+' recovered');sound(1100,.4);if(g.q>=2)sound(g.q===3?1568:1318,.55)}
  return false
  });
+ if(benchPhase)benchGameplay(benchPhase).splitChildren+=offspring.length;
  G.mobs.push(...offspring);
  if(G.active&&G.time-(G.lastCheckpoint||0)>=5){G.lastCheckpoint=G.time;checkpoint()}
  if(!G.mobs.length&&!G.count){
- G.active=false;G.delay=G.pilot?1:4;G.cash+=60;G.aim=false;G.selected=null;checkpoint();save();
+ benchWaveOutcome('clear');G.active=false;G.delay=G.pilot?1:4;G.cash+=60;G.aim=false;G.selected=null;checkpoint();save();
  if(G.mode==='endless'&&G.wave>(data.survivalCleared||0)){data.survivalCleared=G.wave;save()}
  if(G.wave===12&&G.mode!=='endless')finish(true);else controls()
  }
@@ -1435,7 +1438,7 @@ function draw(){
  }ctx.globalAlpha=1;if(shake)ctx.restore();drawFeel(feel,feelTime);hud()
 }
 
-const diag={version:'0.1.14',started:new Date().toISOString(),frames:[],events:[],errors:[],counts:{},benchmark:null};
+const diag={version:'0.1.15',started:new Date().toISOString(),frames:[],events:[],errors:[],counts:{},benchmark:null};
 function diagEvent(type,detail){diag.counts[type]=(diag.counts[type]||0)+1;if(diag.events.length>=80)diag.events.shift();diag.events.push({type,detail,t:Math.round(performance.now())})}
 function diagError(e){if(diag.errors.length<30)diag.errors.push(String(e).slice(0,500))}
 if(typeof window.addEventListener==='function'){window.addEventListener('error',e=>diagError(e.message));window.addEventListener('unhandledrejection',e=>diagError(e.reason));}
@@ -1466,29 +1469,97 @@ function diagnostics(){
  if(!diagnosticsOpen)diagnosticsReturn={battle:G,paused:!!G?.paused};
  diagnosticsOpen=true;
  if(G&&!G.over){G.paused=true;hud()}
- modal.close();modal.innerHTML='<h2>Diagnostics</h2><p>Copy this report and paste it into ChatGPT. No account details or save inventory included.</p><p>Benchmark reports requested and placed units, draw-call rate and browser callback rate separately. Keep this screen visible throughout the run.</p><textarea id="diagText" aria-label="Diagnostics report" readonly style="width:100%;height:160px"></textarea><p id="diagCopyStatus" role="status" aria-live="polite"></p><p>'+btn('Copy report','copyDiagnostics()','go')+btn('5-minute benchmark','beginBenchmark()')+btn('Close','closeDiagnostics()')+'</p>';modal.showModal();$('diagText').value=diagReport()}
+ modal.close();modal.innerHTML='<h2>Diagnostics</h2><p>Copy this report and paste it into ChatGPT. No account details or save inventory included.</p><p>Quick QA plays three campaign sectors for up to 3½ minutes. Keep the game in the foreground. Your campaign save is kept separate. When it ends, copy this report.</p><textarea id="diagText" aria-label="Diagnostics report" readonly style="width:100%;height:160px"></textarea><p id="diagCopyStatus" role="status" aria-live="polite"></p><p>'+btn('Copy report','copyDiagnostics()','go')+btn('Run quick QA','beginQuickQA()','go')+btn('5-minute stress test','beginBenchmark()')+btn('Close','closeDiagnostics()')+'</p>';modal.showModal();$('diagText').value=diagReport();if(diag.benchmark&&diag.benchmark.status!=='running')$('diagCopyStatus').textContent=qaSummary(diag.benchmark)}
 let benchBackup=null,benchStart=0,benchResults=[],benchPhase=null;
 const benchmarkPlan=[[0,25],[4,50],[8,100]],benchmarkPhaseMs=100000;
-function beginBenchmark(){
- if(benchBackup||document.hidden)return;
- diagnosticsOpen=false;diagnosticsReturn=null;checkpoint();stopCampaignPilot();benchBackup=JSON.stringify(data);benchStart=performance.now();
- benchResults=[];diag.frames=[];diag.benchmark={status:'running',plannedDurationSeconds:300,sectors:benchResults};
- modal.close();benchSector(benchStart)
+const quickPlan=[[0,0],[14,0],[39,0]],quickPhaseMs=70000,quickSpeed=8;
+let benchKind='stress',benchConfig=null;
+function beginQuickQA(){beginBenchmark('quick')}
+function qaSummary(run){
+ if(run.status==='cancelled')return 'Test stopped. Partial report ready to copy.';
+ if(run.status==='interrupted_hidden')return 'Test stopped when the app left the foreground. Partial report ready to copy.';
+ if(run.status==='error')return 'Test hit an error. Report ready to copy.';
+ if(run.kind==='quick')return run.sectors.filter(s=>s.endState==='cleared').length+'/'+quickPlan.length+' sectors cleared. Report ready to copy.';
+ return 'Stress report ready to copy.';
 }
+function setQAScreen(on){
+ try{if(typeof RiftAndroid!=='undefined')RiftAndroid.keepQAScreenOn?.(on)}catch{}
+}
+function abortQA(e){
+ diagError('QA: '+String(e));
+ if(benchBackup)benchFinish(performance.now(),'error');
+}
+function benchGameplay(p){
+ return p?(p.metrics??={spawned:0,splitChildren:0,defeated:0,leaked:0,bossesDefeated:0,bossesLeaked:0,wavesStarted:0,wavesCleared:0,waves:[],samples:0,nextSample:0,peakUnits:0,peakEnemies:0,peakFX:0}):null
+}
+function benchWaveOutcome(outcome){
+ const m=benchGameplay(benchPhase);if(!m)return;
+ if(outcome==='clear')m.wavesCleared++;
+ if(m.waves.length===16)m.waves.shift();
+ m.waves.push({wave:G.wave,outcome,integrity:G.hp,simSeconds:Math.round(G.time*10)/10})
+}
+function benchGameplaySample(now){
+ if(!benchPhase||!G)return;
+ const m=benchGameplay(benchPhase);
+ if(now<m.nextSample)return;
+ m.nextSample=now+250;m.samples++;
+ m.peakUnits=Math.max(m.peakUnits,G.units.length);m.peakEnemies=Math.max(m.peakEnemies,G.mobs.length);
+ m.peakFX=Math.max(m.peakFX,G.fx.length+(motionByBattle.get(G)?.shots.length||0))
+}
+function cadenceBin(ms){return Math.min(512,Math.round(ms))}
+function summarizeCadence(p){
+ const quantile=part=>{
+  if(!p.rafSamples)return null;
+  const rank=Math.ceil(p.rafSamples*part);
+  let total=0;for(let i=0;i<p.rafBins.length;i++){total+=p.rafBins[i];if(total>=rank)return i}
+  return null
+ };
+ const samples=p.rafSamples;
+ return {samples,meanMs:samples?Math.round(p.rafTotalMs/samples*100)/100:null,p50ms:quantile(.5),p95ms:quantile(.95),p99ms:quantile(.99),maxMs:samples?Math.round(p.rafMaxMs*100)/100:null,over33ms:p.over33,over50ms:p.over50,over100ms:p.over100,binResolutionMs:1,topBinMeansAtLeastMs:512}
+}
+function beginBenchmark(kind='stress'){
+ if(benchBackup||document.hidden)return;
+ diagnosticsOpen=false;diagnosticsReturn=null;checkpoint();
+ benchBackup=JSON.stringify(data);benchStart=performance.now();
+ benchKind=kind==='quick'?'quick':'stress';
+ benchConfig={graphics:qualityNames[quality()],frameLimit:data.fpsLimit||0,reducedEffects:!!data.lowFX,simulationSpeed:benchKind==='quick'?quickSpeed:1};
+ benchResults=[];diag.frames=[];diag.counts={};diag.events=[];diag.errors=[];
+ const plannedDurationSeconds=benchKind==='quick'?quickDuration():300;
+ diag.benchmark={schemaVersion:2,kind:benchKind,status:'running',startedAt:new Date().toISOString(),plannedDurationSeconds,config:benchConfig,sectors:benchResults};
+ setQAScreen(true);
+ try{
+  if(benchKind==='quick'){
+   // Temporary progress is never written; retain only real display/accessibility settings.
+   const original=JSON.parse(benchBackup);
+   const preferences=['quality','lowFX','fpsLimit','uiSize','leftHanded','colourAid','screenShake'];
+   for(const key of Object.keys(data))delete data[key];
+   Object.assign(data,saveDefaults(),Object.fromEntries(preferences.filter(k=>k in original).map(k=>[k,original[k]])),{sound:false,music:false});
+  }
+  modal.close();benchSector(benchStart)
+ }catch(e){abortQA(e)}
+}
+function quickDuration(){return quickPlan.length*quickPhaseMs/1000}
 function benchSector(now){
- const [map,target]=benchmarkPlan[benchResults.length];
- start(map,'endless');G.cash=100000;G.speed=1;
- // Preserve real route and tower placement rules so impossible counts are reported as shortfalls, not faked.
- const pads=[];
- for(let x=45;x<1060;x+=80)for(let y=45;y<470;y+=80)pads.push({x,y});
- for(let n=0;n<target;n++){
-  const p=pads.find(q=>!blocked(q));if(!p)break;
-  const k=n===0?0:1+(n-1)%5;preview(p,k);build(k)
+ const quick=benchKind==='quick',plan=quick?quickPlan:benchmarkPlan;
+ const [map,target]=plan[benchResults.length];
+ if(quick)campaignAutoEquip();
+ start(map,quick?'campaign':'endless');G.speed=quick?quickSpeed:1;
+ if(!benchConfig.canvas)benchConfig.canvas={width:$('play')?.width??null,height:$('play')?.height??null,viewportWidth:window.innerWidth??null,viewportHeight:window.innerHeight??null,displayPixelRatio:window.devicePixelRatio??null};
+ benchPhase={map,targetUnits:quick?null:target,actualUnits:0,started:now,firstDraw:null,lastDraw:null,renderedFrames:0,rafSamples:0,rafTotalMs:0,rafBins:new Uint32Array(513),rafMaxMs:0,over33:0,over50:0,over100:0};
+ if(quick){G.pilot=true;G.auto=true;G.delay=.7}
+ else{
+  G.cash=100000;
+  // Stress setup obeys the same placement acceptance rules as ordinary play.
+  const pads=[];
+  for(let x=45;x<1060;x+=80)for(let y=45;y<470;y+=80)pads.push({x,y});
+  for(let n=0;n<target;n++){
+   const p=pads.find(q=>!blocked(q));if(!p)break;
+   const k=n===0?0:1+(n-1)%5;preview(p,k);build(k)
+  }
+  benchPhase.actualUnits=G.units.length;
+  diagEvent('stressSetup',{map,target,actual:G.units.length});
  }
- const actual=G.units.length;
- benchPhase={map,targetUnits:target,actualUnits:actual,started:now,firstDraw:null,lastDraw:null,renderedFrames:0,rafSamples:0,rafTotalMs:0};
- diag.benchmark.current={map,targetUnits:target,actualUnits:actual};
- diagEvent('stressSetup',{map,target,actual});
+ diag.benchmark.current={map,sector:map+1,targetUnits:benchPhase.targetUnits};
  // Benchmark input is intentionally locked; settings and Pilot cannot alter the workload.
  function lock(){
   for(const el of document.querySelectorAll?.('#battle nav button:not(#benchStop),#battle footer button')||[])el.disabled=true;
@@ -1497,34 +1568,45 @@ function benchSector(now){
   benchPhase.lock=new MutationObserver(lock);
   benchPhase.lock.observe($('bar'),{childList:true,subtree:true});
  }
- launch();lock();hud()
+ if(!quick)launch();controls();lock();hud()
 }
-function benchClosePhase(now){
+function benchClosePhase(now,reason){
  if(!benchPhase)return;
  const p=benchPhase;p.lock?.disconnect();
  const renderSpan=p.lastDraw===null||p.firstDraw===null?0:p.lastDraw-p.firstDraw;
- benchResults.push({map:p.map,targetUnits:p.targetUnits,actualUnits:p.actualUnits,
-  playabilityShortfall:p.actualUnits<p.targetUnits,waveReached:G?.wave||0,hp:G?.hp??null,
-  wallSeconds:Math.round((now-p.started)/100)/10,endState:G?.over?'reactor_lost':'window_ended',
+ const m=benchGameplay(p),{nextSample,...metrics}=m,actualUnits=benchKind==='quick'?(G?.units.length??0):p.actualUnits;
+ benchResults.push({map:p.map,sector:p.map+1,sectorName:maps[p.map][2],targetUnits:p.targetUnits,actualUnits,
+  playabilityShortfall:p.targetUnits!==null&&actualUnits<p.targetUnits,waveReached:G?.wave||0,hp:G?.hp??null,simSeconds:Math.round((G?.time??0)*10)/10,
+  wallSeconds:Math.max(0,Math.round((now-p.started)/100)/10),endState:reason??p.outcome??(G?.over?'reactor_lost':'window_ended'),
+  gameplay:{...metrics,unitsByWeapon:Object.fromEntries(guns.map(([name],k)=>[name,G?.units.filter(p=>p.k===k).length??0]).filter(([,count])=>count>0))},
+  callbacks:summarizeCadence(p),
   renderedFrames:p.renderedFrames,drawCallsPerSecond:renderSpan>0?Math.round(10000*(p.renderedFrames-1)/renderSpan)/10:null,
   rafCallbacksPerSecond:p.rafTotalMs>0?Math.round(10000*p.rafSamples/p.rafTotalMs)/10:null});
  benchPhase=null;delete diag.benchmark.current
 }
 function stopBenchmark(){if(benchBackup)benchFinish(performance.now(),'cancelled')}
 function benchFinish(now,status){
- benchClosePhase(now);diag.benchmark={status,durationSeconds:Math.round((now-benchStart)/1000),sectors:benchResults};
- const restore=JSON.parse(benchBackup);
- for(const k of Object.keys(data))if(!(k in restore))delete data[k];
- Object.assign(data,restore);G=null;benchBackup=null;save();home();diagnostics()
+ const saved=benchBackup;if(!saved)return;
+ try{benchClosePhase(now,status==='complete'?undefined:status)}
+ finally{
+  data=JSON.parse(saved);G=null;benchBackup=null;benchPhase=null;
+  setQAScreen(false);
+ }
+ diag.benchmark={schemaVersion:2,kind:benchKind,status,startedAt:diag.benchmark.startedAt,durationSeconds:Math.max(0,Math.round((now-benchStart)/1000)),
+  verdict:status!=='complete'?'incomplete':benchKind==='stress'?'measurement_only':benchResults.every(s=>s.endState==='cleared')?'passed':'check_sector_results',
+  config:benchConfig,sectors:benchResults};
+ home();diagnostics()
 }
 function benchTick(now){
  if(!benchBackup)return;
  if(document.hidden){benchFinish(now,'interrupted_hidden');return}
- if(!benchPhase||now-benchPhase.started>=benchmarkPhaseMs){
-  benchClosePhase(now);
-  if(benchResults.length>=benchmarkPlan.length){benchFinish(now,'complete');return}
+ const quick=benchKind==='quick',plan=quick?quickPlan:benchmarkPlan,duration=quick?quickPhaseMs:benchmarkPhaseMs;
+ if(!benchPhase||quick&&G.over||now-benchPhase.started>=duration){
+  const reason=quick&&!G.over?'time_limit':undefined;
+  benchClosePhase(now,reason);
+  if(benchResults.length>=plan.length){benchFinish(now,'complete');return}
   benchSector(now)
- }else if(!G.over&&!G.active&&!G.paused)launch()
+ }else if(!quick&&!G.over&&!G.active&&!G.paused)launch()
 }
 function benchRendered(now){
  if(!benchPhase)return;
@@ -1542,13 +1624,17 @@ function paintDue(now,cap){
  return true
 }
 function frame(now){
- if(G&&!G.paused&&!G.over&&now>last){if(benchPhase){benchPhase.rafSamples++;benchPhase.rafTotalMs+=now-last}diag.frames.push(Math.round((now-last)*100)/100);if(diag.frames.length>18000)diag.frames.shift()}benchTick(now);
+ try{battleFrame(now)}catch(e){if(benchBackup)abortQA(e);else diagError(e)}
+ campaignPilotTick(now);scoreTick();last=now;requestAnimationFrame(frame)
+}
+function battleFrame(now){
+ if(G&&!G.paused&&!G.over&&now>last){if(benchPhase){const ms=now-last;benchPhase.rafSamples++;benchPhase.rafTotalMs+=ms;benchPhase.rafBins[cadenceBin(ms)]++;benchPhase.rafMaxMs=Math.max(benchPhase.rafMaxMs,ms);if(ms>33.33)benchPhase.over33++;if(ms>50)benchPhase.over50++;if(ms>100)benchPhase.over100++}diag.frames.push(Math.round((now-last)*100)/100);if(diag.frames.length>18000)diag.frames.shift()}benchTick(now);
  if(G&&!G.paused&&!G.over){
  let elapsed=Math.max(0,Math.min(.12,(now-last)/1000));visualState().clock+=Math.min(.05,elapsed);pilotTick(elapsed);const remaining=autoAdvance(elapsed);let dt=G.draft||G.pick||G.selected?0:remaining*G.speed;
  while(dt>0&&!G.over){const slice=Math.min(dt,1/60);step(slice);dt-=slice}
+ benchGameplaySample(now);
  if(!G.over&&paintDue(now,data.fpsLimit||0)){draw();benchRendered(now)}
  }
- campaignPilotTick(now);scoreTick();last=now;requestAnimationFrame(frame)
 }
 if(startupSaveError)diagError('Saved progress could not be loaded. Original data retained.');
 else save();

@@ -16,7 +16,7 @@ function test(){
  navigateBack();assert(!G.paused);assert.equal(G.wave,3);
  home();assert.equal(G,null);assert.equal(data.checkpoint.state.wave,3);
  const suspended=JSON.stringify(data.checkpoint);
- beginBenchmark();assert(benchBackup);assert.match(elements.app.innerHTML,/Stop benchmark/);
+ beginBenchmark();assert(benchBackup);assert.match(elements.app.innerHTML,/Stop test/);
  assert(!requestBattle(0,'campaign'));navigateBack();assert.equal(diag.benchmark.status,'cancelled');
  assert.equal(JSON.stringify(data.checkpoint),suspended);closeDiagnostics();
  resumeBattle();assert.equal(G.wave,3);assert(G.hero);
