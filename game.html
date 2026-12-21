@@ -53,6 +53,7 @@ for(const map of maps){
  }
  arc.push(points.at(-1));map[0]=arc
 }
+const planetRules=['Volcanic heat: Inferno damage +20%','Frozen roads: enemies move 10% slower','Dense jungle: poison lasts 2s longer','Sandstorms: tower range −8%','Crystal resonance: Arc damage +15%','Ocean currents: runners move 15% faster','City grid: Beacon bonus +5%','Low gravity: Siege damage +15%','Toxic air: poison damage +20%','Void anomalies: periodic enemy shields'];
 const worlds=[
  ['Cinder','#ff8847','#493538','Ashfang','Lava'],['Borealis','#86e8ff','#426781','Iceheart','Ice'],
  ['Canopy','#a6ee64','#23564b','Vinecoil','Jungle'],['Sirocco','#ffc96a','#926044','Sunspike','Desert'],
@@ -62,7 +63,7 @@ const worlds=[
 const formations=['Patrol','Runner rush','Armour column','Medic escort','Swarm surge'];
 function formation(i,v){return v<4?0:(i*7+Math.floor(i/5)+v*3)%5}
 const slots=['Rifle','Suit','Core'], rarities=['Standard','Rare','Epic','Legendary'],colors=['#c3d6dd','#76cfff','#e49aff','#ffca62'];
-const guns=[['Commander',0,212,19,.51,'Rifle'],['Vulcan',85,161,9,.23,'Rapid'],['Arc',125,158,21,.82,'Chain'],['Siege',155,225,45,1.42,'Blast'],['Cryo',95,154,14,.64,'Slow'],['Rail',180,280,90,1.65,'Pierce armour']];
+const guns=[['Commander',0,212,19,.51,'Rifle'],['Vulcan',85,161,9,.23,'Rapid'],['Arc',125,158,21,.82,'Chain'],['Siege',155,225,45,1.42,'Blast'],['Cryo',95,154,14,.64,'Slow'],['Rail',180,280,90,1.65,'Pierce armour'],['Inferno',145,115,12,.32,'Area burn'],['Venom',135,170,9,.65,'Poison'],['Beacon',160,145,8,.9,'Squad support']];
 const $=id=>document.getElementById(id), app=$('app'),modal=$('modal');
 const btn=(s,f,k='',off=false)=>`<button class="${k}" onclick="${f}" ${off?'disabled':''}>${s}</button>`;
 let data={xp:0,stars:{},gear:[],wear:[null,null,null],scrap:0,skill:[0,0,0],uid:0,sound:true},volatile=false;
@@ -97,7 +98,7 @@ function worldSelect(){
 function routePreview(i,c){return `<svg viewBox="0 0 1100 510"><rect width="1100" height="510" fill="#132637"/><polyline points="${maps[i][0].map(p=>p.join(',')).join(' ')}" stroke="#06111e" stroke-width="66" stroke-linejoin="round" fill="none"/><polyline points="${maps[i][0].map(p=>p.join(',')).join(' ')}" stroke="${c}" stroke-width="38" stroke-linejoin="round" fill="none"/></svg>`}
 function sector(w){
  page=w;let [n,c,,item]=worlds[w];
- screen(`<div class="menuNav"><div><label>World ${w+1} / 10 · ${worlds[w][4]}</label><h2 style="color:${c}">${n}</h2></div>${btn('‹ Worlds','worldSelect()')}</div><small>Signature loot: ${item} · ${perks[w]}</small><div class="levelGrid">${['Approach','Relay','Bastion','Citadel'].map((name,j)=>{let i=w*4+j;return `<button class="levelTile" onclick="mission(${i})" ${unlocked(i)?'':'disabled'}>${routePreview(i,c)}<label>Sector ${i+1} · ${name}</label><b>${maps[i][2]}</b><small class="gold">${unlocked(i)?'★'.repeat(data.stars[i]||0)+'☆'.repeat(3-(data.stars[i]||0)):'Locked'}</small><small>12 waves · ${Math.round(maps[i][3])}m route</small></button>`}).join('')}</div>`)
+ screen(`<div class="menuNav"><div><label>World ${w+1} / 10 · ${worlds[w][4]}</label><h2 style="color:${c}">${n}</h2></div>${btn('‹ Worlds','worldSelect()')}</div><small>Signature loot: ${item} · ${perks[w]} · ${planetRules[w]}</small><div class="levelGrid">${['Approach','Relay','Bastion','Citadel'].map((name,j)=>{let i=w*4+j;return `<button class="levelTile" onclick="mission(${i})" ${unlocked(i)?'':'disabled'}>${routePreview(i,c)}<label>Sector ${i+1} · ${name}</label><b>${maps[i][2]}</b><small class="gold">${unlocked(i)?'★'.repeat(data.stars[i]||0)+'☆'.repeat(3-(data.stars[i]||0)):'Locked'}</small><small>12 waves · ${Math.round(maps[i][3])}m route</small></button>`}).join('')}</div>`)
 }
 function mission(i){if(!unlocked(i))return;let w=i>>2;screen(`<div class="menuNav"><div><label>${worlds[w][0]} / sector ${i+1}</label><h2>${maps[i][2]}</h2></div>${btn('‹ Levels','sector('+w+')')}</div><div class="missionPanel">${routePreview(i,worlds[w][1])}<div><label>Mission briefing</label><p>Defend 12 waves. Boss encounters on waves 6 and 12.</p><p class="gold">${'★'.repeat(data.stars[i]||0)+'☆'.repeat(3-(data.stars[i]||0))}</p><small>Best wave: ${data.records?.[i]?.bestWave||0} · Best integrity: ${data.records?.[i]?.bestHP||0}/20</small><div class="missionActions">${btn('Deploy','start('+i+')','go')}${btn('Autopilot deploy','start('+i+');G.pilot=true;G.auto=true;G.delay=1')}${btn('Hardcore','start('+i+',\\'challenge\\')')}</div></div></div>`)}
 function modes(){screen(`<h2>Game modes</h2><div class="menuSettings">${btn('Endless survival','start(0,\\'endless\\')','go')}${btn('Hardcore challenge','start(0,\\'challenge\\')')}${btn('Mastery','mastery()')}${btn('Bestiary','bestiary()')}</div><p>Survival record: wave ${data.survivalBest||0}</p>`)}
@@ -167,7 +168,7 @@ function pilotTick(dt){
  if(!G.pilot||G.paused||G.over)return;
  G.pilotClock=(G.pilotClock||0)-dt;if(G.pilotClock>0)return;G.pilotClock=.6;
  if(G.draft||G.selected||G.pick||G.aim){clearPick()}
- const order=[1,2,5,4,3],k=!G.hero?0:order[(G.units.length-1)%order.length];
+ const order=[1,2,5,4,3,6,7,8],k=!G.hero?0:order[(G.units.length-1)%order.length];
  if(G.units.length<Math.min(24,3+G.wave)&&G.cash>=guns[k][1]){
   let best=null,score=-1;for(let x=45;x<1060;x+=55)for(let y=45;y<470;y+=55){let q={x,y};if(blocked(q))continue;let v=0;for(const r of G.road)for(let d=0;d<r.end-r.start;d+=45)if(Math.hypot(x-r.x-r.dx*d,y-r.y-r.dy*d)<guns[k][2])v+=1+((r.start+d)/G.length)*.35;if(v>score){best=q;score=v}}
   if(best){preview(best,k);build(k);let p=G.units.at(-1);if(p)p.target=k===5?3:0;diagEvent('pilotBuild',k)}
@@ -197,12 +198,13 @@ const weaponPaths=[
  ['Voltage','Pulse','Fork',['+1 jump','+2 jumps','+3 jumps','+4 jumps']],
  ['Payload','Loader','Blast',['96 radius','112 radius','130 radius','155 radius']],
  ['Shard','Cycler','Freeze',['55% slow','60% slow','70% slow','80% slow']],
- ['Charge','Capacitor','Hunter',['+40% vs boss','+90% vs boss','+160% vs boss','+250% vs boss']]
+ ['Charge','Capacitor','Hunter',['+40% vs boss','+90% vs boss','+160% vs boss','+250% vs boss']],['Fuel','Ignition','Combustion',['Wider burn','Wider burn II','Wider burn III','Wider burn IV']],['Toxin','Injector','Persistence',['Longer poison','Longer poison II','Longer poison III','Longer poison IV']],['Pulse','Relay','Amplifier',['+3% squad damage','+6% squad damage','+9% squad damage','+12% squad damage']]
 ];
 const power=[1,1.45,2,2.85,4],rate=[1,1.3,1.65,2.15,2.85];
 const ranks=p=>p.ranks||[0,0,0];
-function synergy(p){return G.units.some(q=>q!==p&&q.k===2&&p.k===5&&dist(q,p)<150)?1.08:G.units.some(q=>q!==p&&q.k===4&&p.k===3&&dist(q,p)<150)?1.08:1}
-function range(p){return guns[p.k][2]*(1+.045*ranks(p)[2]+data.skill[1]*.01+(p.k?0:stat(1)/100))}
+function synergy(p){return (1+Math.max(0,...G.units.filter(q=>q!==p&&q.k===8&&dist(q,p)<range(q)).map(q=>.12+.03*ranks(q)[2]+(G.w===6?.05:0))))*baseSynergy(p)}
+function baseSynergy(p){return G.units.some(q=>q!==p&&q.k===2&&p.k===5&&dist(q,p)<150)?1.08:G.units.some(q=>q!==p&&q.k===4&&p.k===3&&dist(q,p)<150)?1.08:1}
+function range(p){return (G.w===3?.92:1)*guns[p.k][2]*(1+.045*ranks(p)[2]+data.skill[1]*.01+(p.k?0:stat(1)/100))}
 function cost(p,j=0){return Math.round(guns[p.k][1]*[.44,.68,1.1,1.75][ranks(p)[j]]*[1,.86,.77][j])}
 function rule(p,j){
  const r=ranks(p);
@@ -372,25 +374,29 @@ function launch(){
 function spawn(){
  let n=G.count--,v=G.wave,k=enemyType(v,n);
  let hp=(36+v*8+v*v*1.12)*(1+G.i*.032)*[1,.68,2,1.3,5.7][k];
- G.mobs.push({x:0,y:255,k,d:0,hp,max:hp,shield:G.mode!=='campaign'&&v>=4&&n%7===0?hp*.35:0,regen:G.mode!=='campaign'&&v>=7&&n%9===0,split:G.mode!=='campaign'&&v>=9&&k===0&&n%8===0,speed:[72,129,53,66,44][k]+v,slow:0,freeze:0,angle:0});
+ G.mobs.push({x:0,y:255,k,d:0,hp,max:hp,shield:(G.w===9||G.mode!=='campaign'&&v>=4)&&n%7===0?hp*.35:0,regen:G.mode!=='campaign'&&v>=7&&n%9===0,split:G.mode!=='campaign'&&v>=9&&k===0&&n%8===0,speed:([72,129,53,66,44][k]+v)*(G.w===1?.9:G.w===5&&k===1?1.15:1),slow:0,freeze:0,angle:0});
  G.spawn=Math.max(.12,.8-v*.029)*(formation(G.i,v)===4?.64:1)
 }
 function burst(q,size,color){if(data.lowFX&&size<100)return;G.fx.push({x:q.x,y:q.y,size,color,t:.38,life:.38})}
 function hurt(m,amount){const shield=Math.min(m.shield||0,amount);if(shield)m.shield-=shield;const dealt=Math.min(Math.max(0,m.hp),amount-shield);m.hp-=amount-shield;return dealt}
 function shoot(p,m){
  let k=p.k,[heavy,fast,utility]=ranks(p),dmg=guns[k][3]*power[heavy]*setBonus()*synergy(p)*(1+Math.min(10,Math.floor((data.mastery?.[k]||0)/100))*.01);
+ if(G.w===0&&k===6)dmg*=1.2;if(G.w===4&&k===2||G.w===7&&k===3)dmg*=1.15;if(G.w===8&&k===7)dmg*=1.2;
  if(!k)dmg*=1+(level()-1)*.03+stat(0)/100+data.skill[0]*.05;
  if(k===5&&m.k===4)dmg*=[1,1.4,1.9,2.6,3.5][utility];
  if(k===3&&perk(0)||k===5&&perk(3))dmg*=1.25;
  if(k===1&&perk(6)||!k&&perk(7))dmg*=1.3;
- if(G.time>(G.lastShotSound||0)){sound([410,180,720,95,980,260][k],.045);G.lastShotSound=G.time+.16}p.shot=G.time;p.angle=Math.atan2(m.y-p.y+18,m.x-p.x);p.wait=guns[k][4]/G.haste/rate[fast]/(G.rallyUntil>G.time?1.5:1);
- let color=['#8bffce','#ffd56a','#64edff','#ff8842','#bbfaff','#ff99f1'][k];
+ if(G.time>(G.lastShotSound||0)){sound([410,180,720,95,980,260,120,560,820][k],.045);G.lastShotSound=G.time+.16}p.shot=G.time;p.angle=Math.atan2(m.y-p.y+18,m.x-p.x);p.wait=guns[k][4]/G.haste/rate[fast]/(G.rallyUntil>G.time?1.5:1);
+ let color=['#8bffce','#ffd56a','#64edff','#ff8842','#bbfaff','#ff99f1','#ff7733','#a5ff48','#e2ceff'][k];
  function hit(a,b,scale){
  const dealt=hurt(b,dmg*scale*(b.k===2&&b.hp>b.max*.5&&k!==5?(perk(8)?.83:.66):1));p.damage=(p.damage||0)+dealt;if(b.hp<=0)creditKill(p);if(data.damageNumbers&&!data.lowFX&&dealt>0)G.fx.push({x:b.x,y:b.y-25,text:Math.round(dealt),color,t:.55,life:.55});
  if(k===4)b.slow=2+(perk(1)?1:0);
  G.fx.push({x:a.x,y:a.y-(a===p?32:8),u:b.x,v:b.y-8,t:.13,life:.13,color})
  }
  hit(p,m,1);
+ if(k===6){for(const b of G.mobs)if(b!==m&&b.hp>0&&dist(b,p)<range(p)&&dist(b,m)<65+utility*15)hit(p,b,.65);burst(m,40+utility*10,color)}
+ if(k===7&&m.hp>0){m.poisonUntil=G.time+3+utility+(G.w===2?2:0);m.poisonDps=Math.max(m.poisonDps||0,dmg*.65);m.poisonOwner=p}
+ if(k===8)burst(p,range(p),color);
  if(k===2||k===1&&utility){
   let from=m,seen=[m],hops=utility+(k===2?(perk(2)?4:3):0);
   for(let j=0;j<hops;j++){
@@ -427,6 +433,7 @@ function step(dt){
  let heal=(G.heal-=dt)<=0;if(heal)G.heal=1;
  for(let m of G.mobs){
  if(m.hp<=0)continue;
+ if(m.poisonUntil>G.time){let dealt=hurt(m,m.poisonDps*dt);if(m.poisonOwner){m.poisonOwner.damage=(m.poisonOwner.damage||0)+dealt;if(m.hp<=0)creditKill(m.poisonOwner)}if(m.hp<=0)continue}
  if(m.regen)m.hp=Math.min(m.max,m.hp+m.max*.012*dt);if(G.mode!=='campaign'&&m.k===4&&G.time>=(m.pulseAt||0)){m.pulseAt=G.time+12;for(const b of G.mobs)if(b!==m&&b.hp>0&&dist(b,m)<140)b.shield=Math.max(b.shield||0,b.max*.2);burst(m,140,'#75caff')}
  m.d+=dt*m.speed*((m.slow-=dt)>0?(1-(m.chill||.5)):1);
  m.segment??=0;
@@ -537,8 +544,9 @@ function terrain(){
  ctx=main
 }
 function unit(p){
- let a=worlds[G.w][1],c=['#79ffd4','#ffbf55','#4cdfff','#ff835d','#b7fcff','#ff89ea'][p.k];
+ let a=worlds[G.w][1],c=['#79ffd4','#ffbf55','#4cdfff','#ff835d','#b7fcff','#ff89ea','#ff7733','#a5ff48','#e2ceff'][p.k];
  ctx.save();ctx.translate(p.x,p.y);
+ if(p.k>=6){oval(0,4,38,25,'#0a1524',c,3);oval(0,-15,28,21,'#35485b',c,2);glow(0,-25,36,c+'66');if(p.k===8){line([[0,-12],[0,-55]],c,7);oval(0,-55,13,10,c);oval(0,-55,22,17,null,c+'99',2)}else{ctx.save();ctx.translate(0,-25);ctx.rotate(p.angle||0);box(0,-9,39,18,'#243748');box(23,-6,18,12,c);ctx.restore()}ctx.restore();return}
  if(atlas?.width){
   const k=p.k,flip=Math.cos(p.angle)<0?-1:1,boost=p.l||1;
   const size=Math.min(110+boost*2,(p.y+28)*1.18);
