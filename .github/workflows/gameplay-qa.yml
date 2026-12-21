@@ -29,6 +29,7 @@ jobs:
           node test-objectives.js
           node test-tactics.js
           node test-battle-ui.js
+          node test-aim-projectiles.js
           node test-battle-navigation.js
           node test-mastery.js
           node test-endurance.js
