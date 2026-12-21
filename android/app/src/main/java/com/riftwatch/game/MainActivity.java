@@ -19,5 +19,5 @@ public class MainActivity extends Activity {
  @Override public void onWindowFocusChanged(boolean focus){super.onWindowFocusChanged(focus);if(focus)immersive();}
  @Override protected void onPause(){game.evaluateJavascript("if(typeof checkpoint==='function')checkpoint()",null);game.onPause();super.onPause();}
  @Override protected void onResume(){super.onResume();if(game!=null)game.onResume();}
- @Override public void onBackPressed(){game.evaluateJavascript("if(typeof G!=='undefined'&&G&&!G.over&&!G.paused)pauseGame();else home()",null);}
+ @Override public void onBackPressed(){game.evaluateJavascript("if(typeof navigateBack==='function')navigateBack()",null);}
 }

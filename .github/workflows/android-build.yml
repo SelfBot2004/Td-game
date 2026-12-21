@@ -31,6 +31,8 @@ jobs:
           node test-fusion.js
           node test-objectives.js
           node test-tactics.js
+          node test-battle-ui.js
+          node test-battle-navigation.js
           node test-mastery.js
           mkdir -p android/app/src/main/assets
           cp index.html android/app/src/main/assets/index.html
