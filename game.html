@@ -101,7 +101,10 @@ function sector(w){
 }
 function mission(i){if(!unlocked(i))return;let w=i>>2;screen(`<div class="menuNav"><div><label>${worlds[w][0]} / sector ${i+1}</label><h2>${maps[i][2]}</h2></div>${btn('‹ Levels','sector('+w+')')}</div><div class="missionPanel">${routePreview(i,worlds[w][1])}<div><label>Mission briefing</label><p>Defend 12 waves. Boss encounters on waves 6 and 12.</p><p class="gold">${'★'.repeat(data.stars[i]||0)+'☆'.repeat(3-(data.stars[i]||0))}</p><small>Best wave: ${data.records?.[i]?.bestWave||0} · Best integrity: ${data.records?.[i]?.bestHP||0}/20</small><div class="missionActions">${btn('Deploy','start('+i+')','go')}${btn('Autopilot deploy','start('+i+');G.pilot=true;G.auto=true;G.delay=1')}${btn('Hardcore','start('+i+',\\'challenge\\')')}</div></div></div>`)}
 function modes(){screen(`<h2>Game modes</h2><div class="menuSettings">${btn('Endless survival','start(0,\\'endless\\')','go')}${btn('Hardcore challenge','start(0,\\'challenge\\')')}${btn('Mastery','mastery()')}${btn('Bestiary','bestiary()')}</div><p>Survival record: wave ${data.survivalBest||0}</p>`)}
-function settingsMenu(){screen(`<h2>Settings</h2><div class="menuSettings">${btn(data.sound?'Sound on':'Sound off','data.sound=!data.sound;save();settingsMenu()')}${btn(data.lowFX?'Reduced effects':'Full effects','data.lowFX=!data.lowFX;save();settingsMenu()')}${btn('Diagnostics','diagnostics()')}${btn('Export save','exportSave()')}${btn('Import save','importSave()')}${btn('Training','help()')}</div>`)}
+const qualityNames=['Battery saver','Balanced','High','Ultra'];
+function quality(){return data.quality??2}
+function setQuality(q){data.quality=q;data.lowFX=q===0;save();settingsMenu()}
+function settingsMenu(){screen(`<h2>Settings</h2><label>Graphics quality</label><div class="menuSettings">${qualityNames.map((n,q)=>btn(n,`setQuality(${q})`,quality()===q?'on':'')).join('')}</div><label>Frame limit</label><div class="menuSettings">${[30,60,90,0].map(n=>btn(n?n+' FPS':'Unlimited',`data.fpsLimit=${n};save();settingsMenu()`,(data.fpsLimit??0)===n?'on':'')).join('')}</div><div class="menuSettings">${btn(data.sound?'Sound on':'Sound off','data.sound=!data.sound;save();settingsMenu()')}${btn(data.lowFX?'Reduced effects':'Full effects','data.lowFX=!data.lowFX;save();settingsMenu()')}${btn('Diagnostics','diagnostics()')}${btn('Export save','exportSave()')}${btn('Import save','importSave()')}${btn('Training','help()')}</div>`)}
 
 function roll(w,guaranteed){
  let r=Math.random(),q=guaranteed||(data.lootPity||0)>=19?3:r<.04?3:r<.22?2:r<.62?1:0;data.lootPity=q===3?0:(data.lootPity||0)+1;data.collection??={};data.collection[w+':'+q]=true;
@@ -151,10 +154,10 @@ function state(i){
  return {i,w:i>>2,road,length,units:[],draft:null,hero:null,selected:null,hp:20,cash:340+(perk(5)?75:0),wave:0,active:false,mobs:[],fx:[],drops:[],time:0,cd:0,speed:data.speed||1,auto:false,delay:0,xp:0,paused:false,aim:false,over:false,haste:1+.05*slots.filter((_,s)=>equipped(s)?.q===3).length}
 }
 function start(i,mode='campaign',resume=false){
- if(!unlocked(i))return;
+ if(!unlocked(i)&&!benchBackup)return;
  modal.close();app.scrollTop=0;G=state(i);G.mode=mode;G.maxWave=mode==='endless'?Infinity:12;G.challenge=mode==='challenge';if(G.challenge)G.hp=10;if(resume){const c=data.checkpoint;if(c&&c.i===i&&c.mode===mode){Object.assign(G,c.state);G.hero=G.units.find(p=>p.k===0)||null;G.selected=null;G.draft=null;G.pick=null;G.aim=false;G.paused=false}}sound(480);
  app.innerHTML=`<div id=battle><nav><b>${maps[i][2]}</b><span id=stats></span>${btn(G.speed+'×','data.speed=G.speed=([1,2,3,5][([1,2,3,5].indexOf(G.speed)+1)%4]);save();this.textContent=G.speed+"×"'.replaceAll('"',"'"))}${btn('Auto off','toggleAuto(this)')}${btn(G.pilot?'Pilot on':'Pilot off','togglePilot(this)')}${btn('Pause','pauseGame()')}</nav><div id=field><canvas id=play width=1650 height=765></canvas><div id=note></div><div class="deployBanner"><label>RIFTWATCH • ${worlds[G.w][0]}</label><h2>${maps[i][2]}</h2><small>Deploy your defences</small></div></div><footer id=bar></footer></div>`;
- ctx=$('play').getContext('2d');ctx.setTransform(1.5,0,0,1.5,0,0);terrain();note(maps[i][2]);$('play').onpointerdown=tap;$('play').onpointermove=drag;controls();draw()
+ const scale=[.75,1,1.5,2.8][quality()];$('play').width=Math.round(1100*scale);$('play').height=Math.round(510*scale);ctx=$('play').getContext('2d');ctx.setTransform(scale,0,0,scale,0,0);terrain();note(maps[i][2]);$('play').onpointerdown=tap;$('play').onpointermove=drag;controls();draw()
 }
 function checkpoint(){if(!G||G.over||!G.hero)return;const {i,mode,units,hp,cash,wave,time,cd,xp,drops,active,mobs,count,spawn,heal,rallyUsed,rallyUntil,delay,auto}=G;data.checkpoint={i,mode,state:{units:units.map(({move,...p})=>p),hp,cash,wave,time,cd,xp,drops,active,mobs,count,spawn,heal,rallyUsed,rallyUntil,delay,auto}};save()}
 function resumeBattle(){const c=data.checkpoint;if(c)start(c.i,c.mode,true)}
@@ -329,7 +332,7 @@ function drag(e){
  const q=locationOnMap(e),before=blocked(G.draft,G.draft.move);
  Object.assign(G.draft,q);if(before!==blocked(q,G.draft.move))controls()
 }
-function tap(e){
+function tap(e){if(benchBackup)return;
  diagEvent('touch',e.pointerType||'unknown');
  if(!G||G.paused||G.over||e.isPrimary===false)return;
  let q=locationOnMap(e);
@@ -468,7 +471,7 @@ function glow(x,y,r,c){
  let grad=ctx.createRadialGradient(x,y,0,x,y,r);grad.addColorStop(0,c);grad.addColorStop(1,c.slice(0,7)+'00');box(x-r,y-r,r*2,r*2,grad)
 }
 function terrain(){
- let main=ctx;bg=document.createElement('canvas');bg.width=1650;bg.height=765;ctx=bg.getContext('2d');ctx.scale(1.5,1.5);
+ let main=ctx;bg=document.createElement('canvas');bg.width=main.canvas?.width||1650;bg.height=main.canvas?.height||765;ctx=bg.getContext('2d');ctx.scale(bg.width/1100,bg.height/510);
  let [,,base,,]=worlds[G.w],a=worlds[G.w][1],path=maps[G.i][0],seed=G.i+102;
  function rnd(){seed=seed*16807%2147483647;return seed/2147483647}
  box(0,0,1100,510,base);
@@ -616,7 +619,7 @@ function scenery(){
 }
 function draw(){
  ctx.drawImage(bg,0,0,1100,510);scenery();
- if(!data.lowFX)for(let i=1;i<=48;i++){
+ if(!data.lowFX)for(let i=1;i<=[0,32,64,120][quality()];i++){
  let x=(i*737+G.time*8)%1100,y=510-(i*397+G.time*(13+i%11))%510;
  ctx.globalAlpha=.5+.35*Math.sin(G.time*2+i);box(x,y,i%3+1,3,worlds[G.w][1])
  }
@@ -642,12 +645,12 @@ function draw(){
  ctx.globalAlpha=f.t/f.life;
  if(f.text!==undefined){ctx.fillStyle=f.color;ctx.font='bold 15px system-ui';ctx.textAlign='center';ctx.fillText(String(f.text),f.x,f.y-28*(1-f.t/f.life));continue}
  if(f.size){if(data.lowFX&&f.size<100)continue;let r=f.size*(1-f.t/f.life);oval(f.x,f.y,r,r,f.color+'45',f.color,4);glow(f.x,f.y,Math.max(1,r*1.45),f.color+'af');
- if(!data.lowFX)for(let j=0;j<8;j++){let a=j*.785+f.x,d=r*(1.1+.4*Math.sin(j));box(f.x+d*Math.cos(a),f.y+d*Math.sin(a),4,3,'#fff5c8')}}
- else{line([[f.x,f.y],[f.u,f.v]],f.color,6);line([[f.x,f.y],[f.u,f.v]],'white',2)}
+ if(!data.lowFX)for(let j=0;j<[0,8,14,24][quality()];j++){let a=j*6.283/[1,8,14,24][quality()]+f.x,d=r*(1.1+.4*Math.sin(j));box(f.x+d*Math.cos(a),f.y+d*Math.sin(a),4,3,'#fff5c8')}}
+ else{if(quality()>=2){line([[f.x,f.y],[f.u,f.v]],f.color+'33',16);glow(f.x,f.y,22,f.color+'77');glow(f.u,f.v,18,f.color+'55')}line([[f.x,f.y],[f.u,f.v]],f.color,6);line([[f.x,f.y],[f.u,f.v]],'white',2)}
  }ctx.globalAlpha=1;hud()
 }
 
-const diag={version:'0.1.3',started:new Date().toISOString(),frames:[],events:[],errors:[],counts:{},benchmark:null};
+const diag={version:'0.1.4',started:new Date().toISOString(),frames:[],events:[],errors:[],counts:{},benchmark:null};
 function diagEvent(type,detail){diag.counts[type]=(diag.counts[type]||0)+1;if(diag.events.length>=80)diag.events.shift();diag.events.push({type,detail,t:Math.round(performance.now())})}
 function diagError(e){if(diag.errors.length<30)diag.errors.push(String(e).slice(0,500))}
 if(typeof window.addEventListener==='function'){window.addEventListener('error',e=>diagError(e.message));window.addEventListener('unhandledrejection',e=>diagError(e.reason));}
@@ -655,17 +658,17 @@ function diagReport(){const f=diag.frames.slice().sort((a,b)=>a-b),mean=f.reduce
 function copyDiagnostics(){const report=diagReport();if(typeof RiftAndroid!=='undefined')RiftAndroid.copy(report);else if(navigator.clipboard)navigator.clipboard.writeText(report).catch(()=>{});const t=$('diagText');if(t){t.value=report;t.select()}}
 function diagnostics(){if(G&&!G.over)G.paused=true;modal.close();modal.innerHTML='<h2>Diagnostics</h2><p>Copy this report and paste it into ChatGPT. No account details or save inventory included.</p><textarea id="diagText" readonly style="width:100%;height:160px"></textarea><p>'+btn('Copy report','copyDiagnostics()','go')+btn('5-minute benchmark','beginBenchmark()')+btn('Close','modal.close();if(G)G.paused=false')+'</p>';modal.showModal();$('diagText').value=diagReport()}
 let benchBackup=null,benchStart=0,benchMap=0,benchResults=[];
-function beginBenchmark(){if(benchBackup)return;benchBackup=JSON.stringify(data);benchStart=performance.now();benchMap=0;benchResults=[];diag.frames=[];diag.benchmark={status:'running',durationSeconds:300};modal.close();benchSector()}
-function benchSector(){start(benchMap,'endless');if(!G)return;G.cash=20000;G.speed=1;let pads=maps[benchMap][1].map(([x,y])=>({x,y}));for(let k of [0,1,2,3,4,5,2,3]){let p=pads.find(q=>!blocked(q));if(!p)break;preview(p,k);build(k)}launch()}
-function benchTick(now){if(!benchBackup)return;if(now-benchStart>=300000){if(G)benchResults.push({map:G.i,wave:G.wave,hp:G.hp});diag.benchmark={status:'complete',durationSeconds:Math.round((now-benchStart)/1000),sectors:benchResults};Object.assign(data,JSON.parse(benchBackup));for(const k of Object.keys(data))if(!(k in JSON.parse(benchBackup)))delete data[k];benchBackup=null;save();home();diagnostics();return}if(!G||G.over){if(G)benchResults.push({map:G.i,wave:G.wave,hp:G.hp});benchMap=0;benchSector()}else if(!G.active&&!G.paused){launch()}}
+function beginBenchmark(){if(benchBackup)return;checkpoint();benchBackup=JSON.stringify(data);benchStart=performance.now();benchMap=0;benchResults=[];diag.frames=[];diag.benchmark={status:'running',durationSeconds:300};modal.close();benchSector()}
+function benchSector(){start(benchMap,'endless');if(!G)return;G.cash=100000;G.speed=1;let pads=[];for(let x=45;x<1060;x+=80)for(let y=45;y<470;y+=80)pads.push({x,y});let target=[25,50,100][Math.min(2,benchResults.length)];for(let n=0;n<target;n++){let k=n===0?0:1+(n-1)%5;let p=pads.find(q=>!blocked(q));if(!p)break;preview(p,k);build(k)}diagEvent('stressSetup',{target,actual:G.units.length,map:benchMap});for(let k of []){let p=pads.find(q=>!blocked(q));if(!p)break;preview(p,k);build(k)}launch()}
+function benchTick(now){if(!benchBackup)return;if(now-benchStart>=300000){if(G)benchResults.push({map:G.i,wave:G.wave,hp:G.hp});diag.benchmark={status:'complete',durationSeconds:Math.round((now-benchStart)/1000),sectors:benchResults};Object.assign(data,JSON.parse(benchBackup));for(const k of Object.keys(data))if(!(k in JSON.parse(benchBackup)))delete data[k];benchBackup=null;save();home();diagnostics();return}if(!G||G.over||now-benchStart>(benchResults.length+1)*100000){if(G)benchResults.push({map:G.i,wave:G.wave,hp:G.hp,towers:G.units.length});benchMap=(benchMap+4)%40;benchSector()}else if(!G.active&&!G.paused){launch()}}
 
-let last=performance.now();
+let last=performance.now(),lastDraw=0;
 function frame(now){
  if(G&&!G.paused&&!G.over&&now>last){diag.frames.push(Math.round((now-last)*100)/100);if(diag.frames.length>18000)diag.frames.shift()}benchTick(now);
  if(G&&!G.paused&&!G.over){
  let elapsed=Math.max(0,Math.min(.12,(now-last)/1000));pilotTick(elapsed);autoAdvance(elapsed);let dt=G.draft||G.pick||G.selected?0:elapsed*G.speed;
  while(dt>0&&!G.over){step(Math.min(dt,1/60));dt-=1/60}
- draw()
+ if(!data.fpsLimit||now-lastDraw>=1000/data.fpsLimit-1){draw();lastDraw=now}
  }
  last=now;requestAnimationFrame(frame)
 }
