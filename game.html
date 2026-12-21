@@ -201,11 +201,12 @@ function scoreTick(){
  if(idx%2===0)scoreNote(base-12+(idx>=4?5:0),at,beat*1.35,.035,'sine');
  scoreNext=at+beat;
 }
-function screen(html){
+function screen(html,back=home){
+ menuBack=back;
  if(G&&!G.over&&G.hero&&!benchBackup)checkpoint();
  pendingBattle=null;campaignQueue=null;diagnosticsOpen=false;diagnosticsReturn=null;G=null;modal.close();app.innerHTML=`<main class=menuShell><header><div><label>Frontier defence</label><h1>RIFT<span style="color:#83f6ce">WATCH</span></h1></div><div class=row>${btn('Home','home()')}${btn('Commander '+level()+(points()?' • +'+points():''),'locker()')}${btn(data.sound?'Sound on':'Muted','data.sound=!data.sound;save();this.textContent=data.sound?"Sound on":"Muted"'.replaceAll('"',"'"))}</div></header>${startupSaveError?'<p role="status">Previous save could not be loaded. Its data was retained.</p>':''}${volatile?'<p>Storage unavailable • Progress lasts this session only</p>':''}${html}</main>`;app.scrollTop=0
 }
-let campaignQueue=null,pendingBattle=null,diagnosticsOpen=false,diagnosticsReturn=null;
+let campaignQueue=null,pendingBattle=null,diagnosticsOpen=false,diagnosticsReturn=null,menuBack=home;
 function beginRequestedBattle(i,mode,pilot){
  if(pilot===2){campaignAutoEquip();save()}
  start(i,mode,false,pilot===2,pilot===1);
@@ -236,17 +237,18 @@ function confirmBattleRequest(){
  beginRequestedBattle(p.i,p.mode,p.pilot);return true;
 }
 function navigateBack(){
- if(benchBackup)return;
+ if(benchBackup){stopBenchmark();return}
+ if($('introOverlay')?.parentNode){dismissIntro();return}
  if(pendingBattle){cancelBattleRequest();return}
  if(diagnosticsOpen){closeDiagnostics();return}
  if(G&&intelOwner===G&&G.paused){closeWaveIntel();return}
  if(G&&!G.over){
-  if(G.paused){modal.close();G.paused=false;return}
+  if(G.paused){modal.close();G.paused=false;hud();return}
   if(placementDrag?.battle===G){endPlacement(null,true);return}
   if(G.draft||G.pick!=null||G.selected||G.aim){clearPick();return}
   pauseGame();return;
  }
- home();
+ if(G?.over)home();else menuBack();
 }
 function suspendedBattleCard(){
  const c=data.checkpoint;
@@ -290,7 +292,7 @@ function worldSelect(){
 function routePreview(i,c){return `<svg viewBox="0 0 1100 510"><rect width="1100" height="510" fill="#132637"/><polyline points="${maps[i][0].map(p=>p.join(',')).join(' ')}" stroke="#06111e" stroke-width="66" stroke-linejoin="round" fill="none"/><polyline points="${maps[i][0].map(p=>p.join(',')).join(' ')}" stroke="${c}" stroke-width="38" stroke-linejoin="round" fill="none"/></svg>`}
 function sector(w){
  page=w;let [n,c,,item]=worlds[w];
- screen(`<div class="menuNav"><div><label>World ${w+1} / 10 · ${worlds[w][4]}</label><h2 style="color:${c}">${n}</h2></div>${btn('‹ Worlds','worldSelect()')}</div><small>Signature loot: ${item} · ${perks[w]} · ${planetRules[w]}</small><div class="levelGrid">${['Approach','Relay','Bastion','Citadel'].map((name,j)=>{let i=w*4+j;return `<button class="levelTile" onclick="mission(${i})" ${unlocked(i)?'':'disabled'}>${routePreview(i,c)}<label>Sector ${i+1} · ${name}</label><b>${maps[i][2]}</b><small class="gold">${unlocked(i)?'★'.repeat(data.stars[i]||0)+'☆'.repeat(3-(data.stars[i]||0)):('Locked · Clear sector '+i)}</small><small>12 waves · ${Math.round(maps[i][3])}m route</small></button>`}).join('')}</div>`)
+ screen(`<div class="menuNav"><div><label>World ${w+1} / 10 · ${worlds[w][4]}</label><h2 style="color:${c}">${n}</h2></div>${btn('‹ Worlds','worldSelect()')}</div><small>Signature loot: ${item} · ${perks[w]} · ${planetRules[w]}</small><div class="levelGrid">${['Approach','Relay','Bastion','Citadel'].map((name,j)=>{let i=w*4+j;return `<button class="levelTile" onclick="mission(${i})" ${unlocked(i)?'':'disabled'}>${routePreview(i,c)}<label>Sector ${i+1} · ${name}</label><b>${maps[i][2]}</b><small class="gold">${unlocked(i)?'★'.repeat(data.stars[i]||0)+'☆'.repeat(3-(data.stars[i]||0)):('Locked · Clear sector '+i)}</small><small>12 waves · ${Math.round(maps[i][3])}m route</small></button>`}).join('')}</div>`,worldSelect)
 }
 function optionalGoal(i,g=null){
  const towers=g?.units?.filter(u=>u.k>0)||[];
@@ -305,7 +307,7 @@ function claimOptionalGoal(d,g,win,benchmark=false){
  const spec=optionalGoal(g.i,g);if(!spec.met)return 0;
  (d.optionalGoals??={})[g.i]=true;return spec.bonus
 }
-function mission(i){if(!unlocked(i))return;let w=i>>2;const goal=optionalGoal(i);screen(`<div class="menuNav"><div><label>${worlds[w][0]} / sector ${i+1}</label><h2>${maps[i][2]}</h2></div>${btn('‹ Levels','sector('+w+')')}</div><div class="missionPanel">${routePreview(i,worlds[w][1])}<div><label>Mission briefing</label><p>Defend 12 waves. Boss encounters on waves 6 and 12.</p><p><b>Optional · ${goal.label}</b><br>${goal.target} · ${goalClaimed(data,i)?'Reward collected':'+8 scrap once (manual campaign)'}</p><p class="gold">${'★'.repeat(data.stars[i]||0)+'☆'.repeat(3-(data.stars[i]||0))}</p><small>Best wave: ${data.records?.[i]?.bestWave||0} · Best integrity: ${data.records?.[i]?.bestHP||0}/20</small><div class="missionActions">${btn('Deploy','requestBattle('+i+')','go')}${btn('Autopilot deploy','requestBattle('+i+',\'campaign\',1)')}${btn('Autopilot campaign','requestBattle('+i+',\'campaign\',2)')}${btn('Hardcore','requestBattle('+i+',\'challenge\')')}</div></div></div>`)}
+function mission(i){if(!unlocked(i))return;let w=i>>2;const goal=optionalGoal(i);screen(`<div class="menuNav"><div><label>${worlds[w][0]} / sector ${i+1}</label><h2>${maps[i][2]}</h2></div>${btn('‹ Levels','sector('+w+')')}</div><div class="missionPanel">${routePreview(i,worlds[w][1])}<div><label>Mission briefing</label><p>Defend 12 waves. Boss encounters on waves 6 and 12.</p><p><b>Optional · ${goal.label}</b><br>${goal.target} · ${goalClaimed(data,i)?'Reward collected':'+8 scrap once (manual campaign)'}</p><p class="gold">${'★'.repeat(data.stars[i]||0)+'☆'.repeat(3-(data.stars[i]||0))}</p><small>Best wave: ${data.records?.[i]?.bestWave||0} · Best integrity: ${data.records?.[i]?.bestHP||0}/20</small><div class="missionActions">${btn('Deploy','requestBattle('+i+')','go')}${btn('Autopilot deploy','requestBattle('+i+',\'campaign\',1)')}${btn('Autopilot campaign','requestBattle('+i+',\'campaign\',2)')}${btn('Hardcore','requestBattle('+i+',\'challenge\')')}</div></div></div>`,()=>sector(w))}
 function periodicPeriod(kind,now=new Date()){
  const day=Math.floor(Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())/86400000);
  return kind==='daily'?day:day-((day+3)%7+7)%7;
@@ -325,7 +327,7 @@ function periodicEarn(spec,win){
 }
 function startPeriodic(kind){if(kind!=='daily'&&kind!=='weekly')return;const mode=kind+':'+periodicPeriod(kind),spec=periodicSpec(mode);if(spec)requestBattle(spec.map,mode)}
 function periodicChallenges(){
- const now=new Date();screen(`<div class="menuNav"><div><label>OFFLINE ROTATION</label><h2>Daily & weekly challenges</h2></div>${btn('‹ Modes','modes()')}</div><p>Daily resets at local midnight; weekly resets Monday. One scrap reward per period.</p><div class="grid">${['daily','weekly'].map(kind=>{const p=periodicSpec(kind+':'+periodicPeriod(kind,now)),paid=p.period<=(data.periodicRewards?.[kind]??-1);return `<section class="card"><label>${kind.toUpperCase()} • ${new Date(p.period*86400000).toISOString().slice(0,10)}</label><h3>${maps[p.map][2]}</h3><p>12 waves · ${p.integrity} starting integrity · ${paid?'Reward already claimed':`Win for ${p.scrap} scrap`}</p>${btn(paid?'Replay':'Deploy',`startPeriodic('${kind}')`,'go')}</section>`}).join('')}</div>`)
+ const now=new Date();screen(`<div class="menuNav"><div><label>OFFLINE ROTATION</label><h2>Daily & weekly challenges</h2></div>${btn('‹ Modes','modes()')}</div><p>Daily resets at local midnight; weekly resets Monday. One scrap reward per period.</p><div class="grid">${['daily','weekly'].map(kind=>{const p=periodicSpec(kind+':'+periodicPeriod(kind,now)),paid=p.period<=(data.periodicRewards?.[kind]??-1);return `<section class="card"><label>${kind.toUpperCase()} • ${new Date(p.period*86400000).toISOString().slice(0,10)}</label><h3>${maps[p.map][2]}</h3><p>12 waves · ${p.integrity} starting integrity · ${paid?'Reward already claimed':`Win for ${p.scrap} scrap`}</p>${btn(paid?'Replay':'Deploy',`startPeriodic('${kind}')`,'go')}</section>`}).join('')}</div>`,modes)
 }
 const milestoneRows=[
  ['first','First defence','Clear one campaign sector',15,()=>Object.values(data.stars).filter(Boolean).length,1],
@@ -338,7 +340,7 @@ function claimMilestone(id){
  const row=milestoneRows.find(r=>r[0]===id);if(!row||data.milestoneClaims?.[id]||row[4]()<row[5])return;
  (data.milestoneClaims??={})[id]=true;data.scrap+=row[3];save();milestones()
 }
-function milestones(){screen(`<div class="menuNav"><h2>Service record</h2>${btn('‹ Modes','modes()')}</div><div class="grid">${milestoneRows.map(([id,title,goal,scrap,progress,target])=>{const n=progress(),claimed=data.milestoneClaims?.[id];return `<section class="card"><h3>${title}</h3><p>${goal}</p><small>${Math.min(target,n)} / ${target} · ${scrap} scrap</small><div>${btn(claimed?'Claimed':'Claim reward',`claimMilestone('${id}')`,'go',claimed||n<target)}</div></section>`}).join('')}</div>`)}
+function milestones(){screen(`<div class="menuNav"><h2>Service record</h2>${btn('‹ Modes','modes()')}</div><div class="grid">${milestoneRows.map(([id,title,goal,scrap,progress,target])=>{const n=progress(),claimed=data.milestoneClaims?.[id];return `<section class="card"><h3>${title}</h3><p>${goal}</p><small>${Math.min(target,n)} / ${target} · ${scrap} scrap</small><div>${btn(claimed?'Claimed':'Claim reward',`claimMilestone('${id}')`,'go',claimed||n<target)}</div></section>`}).join('')}</div>`,modes)}
 function modes(){screen(`<h2>Game modes</h2><div class="menuSettings">${btn('Endless survival','requestBattle(0,\'endless\')','go')}${btn('Hardcore challenge','requestBattle(0,\'challenge\')')}${btn('Mastery','mastery()')}${btn('Bestiary','bestiary()')}${btn('Daily & weekly','periodicChallenges()')}${btn('Service record','milestones()')}</div><p>Survival record: wave ${data.survivalBest||0}</p>`)}
 const qualityNames=['Battery saver','Balanced','High','Ultra'];
 function quality(){return data.quality??2}
@@ -503,7 +505,7 @@ function start(i,mode='campaign',resume=false,campaignAuto=false,sectorAuto=fals
  if(campaignAuto&&mode==='campaign'&&!benchBackup){G.campaignPilot=true;G.pilot=true;G.auto=true;G.delay=.8}
  else if(sectorAuto&&!benchBackup){G.pilot=true;G.auto=true;G.delay=1}
  G.maxWave=mode==='endless'?Infinity:12;G.challenge=mode==='challenge';if(G.challenge)G.hp=10;if(rotation)G.hp=rotation.integrity;if(resume){const c=data.checkpoint;if(c&&c.i===i&&c.mode===mode){Object.assign(G,JSON.parse(JSON.stringify(c.state)));restoreBattleOwners(G.mobs,G.units);G.commander=commanderId(c.state.commander);G.hero=G.units.find(p=>p.k===0)||null;G.selected=null;G.draft=null;G.pick=null;G.aim=false;G.paused=false}}sound(480);
- app.innerHTML=`<div id=battle><nav class="battleHud" aria-label="Battle status and controls"><div id=stats><div class=hudStat><small>Integrity</small><strong id=hudIntegrity></strong></div><div class=hudStat><small>Credits</small><strong id=hudCredits></strong></div><div class=hudStat><small>Wave</small><strong id=hudWave></strong></div><div class=hudPhase><small>Phase</small><strong id=hudPhase></strong></div></div><div class=hudOps>${btn(G.speed+'×','data.speed=G.speed=([1,2,3,5][([1,2,3,5].indexOf(G.speed)+1)%4]);save();this.textContent=G.speed+"×"'.replaceAll('"',"'"))}<button id=modeAuto onclick="toggleAuto(this)"></button><button id=modePilot onclick="togglePilot(this)"></button> ${btn('Pause','pauseGame()')}</div><div class=hudDetail><b>${maps[i][2]}</b><span id=hudCombat></span><span id=hudMission></span></div></nav><div id=field><canvas id=play width=1650 height=765></canvas><div id=note></div><div class="deployBanner"><label>RIFTWATCH • ${worlds[G.w][0]}</label><h2>${maps[i][2]}</h2><small>Deploy your defences</small></div></div><footer id=bar></footer></div>`;
+ app.innerHTML=`<div id=battle><nav class="battleHud" aria-label="Battle status and controls"><div id=stats><div class=hudStat><small>Integrity</small><strong id=hudIntegrity></strong></div><div class=hudStat><small>Credits</small><strong id=hudCredits></strong></div><div class=hudStat><small>Wave</small><strong id=hudWave></strong></div><div class=hudPhase><small>Phase</small><strong id=hudPhase></strong></div></div><div class=hudOps>${btn(G.speed+'×','data.speed=G.speed=([1,2,3,5][([1,2,3,5].indexOf(G.speed)+1)%4]);save();this.textContent=G.speed+"×"'.replaceAll('"',"'"))}<button id=modeAuto onclick="toggleAuto(this)"></button><button id=modePilot onclick="togglePilot(this)"></button> ${benchBackup?'<button id=benchStop onclick="stopBenchmark()">Stop benchmark</button>':btn('Pause','pauseGame()')}</div><div class=hudDetail><b>${maps[i][2]}</b><span id=hudCombat></span><span id=hudMission></span></div></nav><div id=field><canvas id=play width=1650 height=765></canvas><div id=note></div><div class="deployBanner"><label>RIFTWATCH • ${worlds[G.w][0]}</label><h2>${maps[i][2]}</h2><small>Deploy your defences</small></div></div><footer id=bar></footer></div>`;
  const scale=[.75,1,1.5,2.8][quality()];$('play').width=Math.round(1100*scale);$('play').height=Math.round(510*scale);ctx=$('play').getContext('2d');ctx.setTransform(scale,0,0,scale,0,0);terrain();note(maps[i][2]);$('play').onpointerdown=tap;$('play').onpointermove=drag;controls();draw()
 }
 function saveBattleMobs(mobs,units){
@@ -524,7 +526,7 @@ function restoreBattleOwners(mobs,units){
   if(lost?.k===7)mob.poisonOwner=lost;
  }
 }
-function checkpoint(){if(benchBackup||!G||G.over||!G.hero)return;const {i,mode,units,hp,cash,wave,time,cd,xp,drops,active,mobs,count,spawn,heal,rallyUsed,rallyUntil,delay,auto,pilot,pilotUsed,commander,campaignPilot}=G;data.checkpoint={i,mode,state:{units:units.map(({move,...p})=>p),hp,cash,wave,time,cd,xp,drops,active,mobs:saveBattleMobs(mobs,units),count,spawn,heal,rallyUsed,rallyUntil,delay,auto,pilot,pilotUsed,commander,campaignPilot}};save()}
+function checkpoint(){if(benchBackup||!G||G.over||!G.hero)return;const {i,mode,units,hp,cash,wave,time,cd,xp,drops,active,mobs,count,spawn,heal,rallyUsed,rallyUntil,delay,auto,pilot,pilotUsed,commander,campaignPilot}=G;const old=data.checkpoint;data.checkpoint={i,mode,state:{units:units.map(({move,...p})=>p),hp,cash,wave,time,cd,xp,drops,active,mobs:saveBattleMobs(mobs,units),count,spawn,heal,rallyUsed,rallyUntil,delay,auto,pilot,pilotUsed,commander,campaignPilot}};if(pendingBattle?.current===G&&pendingBattle.saved===old)pendingBattle.saved=data.checkpoint;save()}
 function resumeBattle(){const c=data.checkpoint;if(c)start(c.i,c.mode,true)}
 function note(s){if(!$('note'))return;$('note').textContent=s;G.until=G.time+3}
 function togglePilot(el){if(benchBackup||!G)return;G.pilot=!G.pilot;if(!G.pilot)stopCampaignPilot();G.auto=G.pilot;G.delay=G.pilot?1:4;clearPick();el.textContent=G.pilot?'Autopilot: On':'Autopilot: Off';diagEvent('pilot',G.pilot)}
@@ -569,11 +571,11 @@ function autoAdvance(dt){
 function rally(){if(!G||!G.active||G.paused||G.over||level()<5||G.rallyUsed===G.wave)return;G.rallyUsed=G.wave;const spec=battleCommander();G.rallyUntil=G.time+spec.duration;note(spec.title+' rally • +'+Math.round((spec.rate-1)*100)+'% fire rate');sound(880);controls()}
 function pauseGame(){
  if(!G||G.over||G.paused||benchBackup)return;checkpoint();G.paused=true;hud();
- modal.innerHTML=`<h2>${maps[G.i][2]}</h2><p>Gun selection and upgrades freeze combat. Choose two paths, one up to tier 4 and the other up to tier 2. Each special path tier adds 4.5% base range. Auto waits four seconds between waves and stops before bosses. Selecting a unit or building holds the countdown.</p><p>${btn(data.sound?'Mute':'Enable sound','data.sound=!data.sound;save();refreshPause()')} ${btn(data.lowFX?'Full effects':'Reduced effects','data.lowFX=!data.lowFX;save();refreshPause()')} ${btn(data.damageNumbers?'Hide damage':'Show damage','data.damageNumbers=!data.damageNumbers;save();refreshPause()')}</p>${btn('Diagnostics','diagnostics()')} ${btn('Resume','G.paused=false;modal.close()','go')} ${btn('Restart wave','restartWave()','',!canRestartWave())} ${btn('Restart sector',`requestBattle(G.i,'${G.mode||'campaign'}')`)} ${btn('Suspend to chart','sector(G.w)')}`;modal.showModal()
+ modal.innerHTML=`<h2>Paused · ${maps[G.i][2]}</h2><div class=row>${btn('Resume battle','G.paused=false;modal.close();hud()','go')} ${btn(G.hero?'Save & main menu':'Main menu','home()')}</div><p>Gun selection and upgrades freeze combat. Choose two paths, one up to tier 4 and the other up to tier 2. Each special path tier adds 4.5% base range. Auto waits four seconds between waves and stops before bosses. Selecting a unit or building holds the countdown.</p><p>${btn(data.sound?'Mute':'Enable sound','data.sound=!data.sound;save();refreshPause()')} ${btn(data.lowFX?'Full effects':'Reduced effects','data.lowFX=!data.lowFX;save();refreshPause()')} ${btn(data.damageNumbers?'Hide damage':'Show damage','data.damageNumbers=!data.damageNumbers;save();refreshPause()')}</p>${btn('Diagnostics','diagnostics()')} ${btn('Restart wave','restartWave()','',!canRestartWave())} ${btn('Restart sector',`requestBattle(G.i,'${G.mode||'campaign'}')`)} ${btn('Sector list','sector(G.w)')}`;modal.showModal()
 }
 function refreshPause(){modal.close();G.paused=false;pauseGame()}
 modal.oncancel=e=>e.preventDefault();
-document.onvisibilitychange=()=>{if(document.hidden){if(benchBackup){benchFinish(performance.now(),'interrupted_hidden');return}checkpoint();pauseGame()}};if(typeof window.addEventListener==='function')window.addEventListener('pagehide',checkpoint);
+document.onvisibilitychange=()=>{if(document.hidden){if(campaignQueue)campaignQueue.notBefore=null;if(benchBackup){benchFinish(performance.now(),'interrupted_hidden');return}checkpoint();pauseGame()}};if(typeof window.addEventListener==='function')window.addEventListener('pagehide',checkpoint);
 const targeting=['First','Strong','Near','Medic','Last','Boss'];
 const weaponPaths=[
  [],
@@ -718,7 +720,7 @@ const trainingSteps=[
 function help(step=0,answer=-1){
  if(!trainingSteps[step])step=0;
  const [name,question,choices,correct,tip]=trainingSteps[step],done=answer===correct;
- screen('<div class="menuNav"><div><label>Lesson '+(step+1)+' of '+trainingSteps.length+'</label><h2>Field training · '+name+'</h2></div>'+btn('‹ Title','home()')+'</div><div class="card"><h3>'+question+'</h3><div class="grid">'+choices.map((label,i)=>btn(label,'help('+step+','+i+')',answer===i?'on':'')).join('')+'</div>'+(answer<0?'':'<p role="status">'+(done?'Correct. ':'Try again. ')+tip+'</p>')+'</div><div class="row">'+(step?btn('‹ Previous','help('+(step-1)+')'):'')+(done&&step+1<trainingSteps.length?btn('Next lesson','help('+(step+1)+')','go'):'')+btn('Deploy to sector 1','start(0)',done&&step+1===trainingSteps.length?'go':'')+'</div>')
+ screen('<div class="menuNav"><div><label>Lesson '+(step+1)+' of '+trainingSteps.length+'</label><h2>Field training · '+name+'</h2></div>'+btn('‹ Title','home()')+'</div><div class="card"><h3>'+question+'</h3><div class="grid">'+choices.map((label,i)=>btn(label,'help('+step+','+i+')',answer===i?'on':'')).join('')+'</div>'+(answer<0?'':'<p role="status">'+(done?'Correct. ':'Try again. ')+tip+'</p>')+'</div><div class="row">'+(step?btn('‹ Previous','help('+(step-1)+')'):'')+(done&&step+1<trainingSteps.length?btn('Next lesson','help('+(step+1)+')','go'):'')+btn('Deploy to sector 1','requestBattle(0)',done&&step+1===trainingSteps.length?'go':'')+'</div>')
 }
 const weaponMilestones=[
  {kills:100,scrap:15,finish:'Copper',trim:'#cd9765'},
@@ -752,7 +754,7 @@ function mastery(){screen(`<h2>Weapon mastery</h2><p>Claim scrap and cosmetic tr
    (claimed?btn(data.weaponTrim?.[k]===i?'Equipped':'Equip '+m.finish,`chooseWeaponTrim(${k},${i})`,data.weaponTrim?.[k]===i?'on':'') :
    btn(kills>=m.kills?'Claim rewards':'Locked',`claimWeaponMastery(${k},${i})`,'go',kills<m.kills))+'</div>';
  }).join('')}</div>`;
-}).join('')}</div>${btn('Back','modes()')}`)}
+}).join('')}</div>${btn('Back','modes()')}`,modes)}
 function creditKill(p){p.kills=(p.kills||0)+1;data.mastery??={};data.mastery[p.k]=(data.mastery[p.k]||0)+1}
 const fieldEntries=[
  ['Patrol','#a6c5d4','M5 8h14v9H5z M8 8V5h8v3','Steady enemy with no special resistance.','Vulcan or Arc'],
@@ -765,9 +767,9 @@ const fieldEntries=[
  ['Splitter','#ffc19c','M4 12h5m0 0 9-7m-9 7 9 7m-2-14h3v3m-3 11h3v-3','Splits into two runners on defeat in eligible modes.','Cryo and area damage']
 ];
 function bestiary(tab=0){
- const head='<div class="menuNav"><div><label>Frontier intelligence</label><h2>Field encyclopaedia</h2></div>'+btn('‹ Title','home()')+'</div><div class="row">'+btn('Enemies','bestiary(0)',tab?'':'on')+btn('Weapons','bestiary(1)',tab?'on':'')+btn('Training','help()')+'</div>';
+ const head='<div class="menuNav"><div><label>Frontier intelligence</label><h2>Field encyclopaedia</h2></div>'+btn('‹ Modes','modes()')+'</div><div class="row">'+btn('Enemies','bestiary(0)',tab?'':'on')+btn('Weapons','bestiary(1)',tab?'on':'')+btn('Training','help()')+'</div>';
  const cards=tab?guns.map(([n,c,r,d,t,k],i)=>'<div class="card"><span class="gunIcon icon'+i+'"></span><b>'+n+'</b><small>'+k+' · '+GUN_DAMAGE_CHANNEL[i]+' · '+(c?'◈ '+c:'Starting unit')+'</small><p>'+d+' damage · '+r+' range · '+t+' s between shots</p><small>Base values before upgrades, gear, roles or world modifiers.</small></div>'):fieldEntries.map(([n,h,icon,desc,c])=>'<div class="card"><svg aria-hidden="true" width="46" height="46" viewBox="0 0 24 24"><path d="'+icon+'" fill="none" stroke="'+h+'" stroke-width="1.6" stroke-linejoin="round"/></svg><b>'+n+'</b><p>'+desc+'</p><small>Counter: '+c+'</small></div>');
- screen(head+'<div class="grid">'+cards.join('')+'</div>')
+ screen(head+'<div class="grid">'+cards.join('')+'</div>',modes)
 }
 const waveProfiles=[
  ['Patrol','Vulcan or Arc'],['Runner','Cryo'],['Armour','Rail'],['Medic','Arc or Siege'],['Boss','Rail + Cryo']
@@ -1079,7 +1081,7 @@ function finish(win){
  }const optionalScrap=claimOptionalGoal(data,G,win,!!benchBackup);extra+=optionalScrap;data.scrap+=extra;save();sound(win?950:110,.6);if(win)sound(newlyUnlocked?1568:1245,.45);
  const autoNext=G.campaignPilot&&win&&G.mode==='campaign'&&G.i<39&&!benchBackup;
  if(autoNext)campaignQueue={owner:G,next:G.i+1,notBefore:null};
- modal.innerHTML=`<div class="resultPanel ${win?'':'defeat'}"><label>${worlds[G.w][0]} • Sector ${G.i+1}</label><h2>${win?(G.i===39?'Frontier secured':'Sector secured'):'Reactor lost'}</h2><div class="resultStars">${'★'.repeat(stars)+'☆'.repeat(3-stars)}</div><p>+${G.xp} XP · +${extra} scrap</p>${optionalScrap?'<p class="gold">Optional objective complete · +8 scrap included</p>':''}<p>Wave ${G.wave}${G.mode==='endless'?'':'/12'} · ${G.hp}/${maxIntegrity} integrity · ${G.units.length} units deployed</p></div>${newlyUnlocked?`<div class="unlockBanner"><label>New world unlocked</label><h2>${worlds[G.w+1][0]}</h2></div>`:''}${G.drops.map(rewardCard).join('')}${autoNext?'<p id=pilotNext>Campaign Autopilot equips stronger gear and deploys in a moment. '+btn('Stop','stopCampaignPilot()')+'</p>':''}<p>${win&&G.mode==='campaign'&&G.i<39?btn('Next sector','requestBattle(G.i+1)','go'):''} ${btn('Retry',`requestBattle(G.i,'${G.mode||'campaign'}')`)} ${btn('Gear','locker()')} ${btn('Chart','home()')}</p>${volatile?'Session only • storage unavailable':''}`;modal.showModal()
+ modal.innerHTML=`<div class="resultPanel ${win?'':'defeat'}"><label>${worlds[G.w][0]} • Sector ${G.i+1}</label><h2>${win?(G.i===39?'Frontier secured':'Sector secured'):'Reactor lost'}</h2><div class="resultStars">${'★'.repeat(stars)+'☆'.repeat(3-stars)}</div><p>+${G.xp} XP · +${extra} scrap</p>${optionalScrap?'<p class="gold">Optional objective complete · +8 scrap included</p>':''}<p>Wave ${G.wave}${G.mode==='endless'?'':'/12'} · ${G.hp}/${maxIntegrity} integrity · ${G.units.length} units deployed</p></div>${newlyUnlocked?`<div class="unlockBanner"><label>New world unlocked</label><h2>${worlds[G.w+1][0]}</h2></div>`:''}${G.drops.map(rewardCard).join('')}${autoNext?'<p id=pilotNext>Campaign Autopilot equips stronger gear and deploys in a moment. '+btn('Stop','stopCampaignPilot()')+'</p>':''}<p>${win&&G.mode==='campaign'&&G.i<39?btn('Next sector',"requestBattle(G.i+1,'campaign',G.campaignPilot?2:0)",'go'):''} ${btn('Retry',`requestBattle(G.i,'${G.mode||'campaign'}')`)} ${btn('Gear','locker()')} ${btn('Main menu','home()')}</p>${volatile?'Session only • storage unavailable':''}`;modal.showModal()
 }
 const BOSS_PHASE_NAMES=['','Vanguard','Guard','Enraged'];
 function bossPhase(m){
@@ -1433,7 +1435,7 @@ function draw(){
  }ctx.globalAlpha=1;if(shake)ctx.restore();drawFeel(feel,feelTime);hud()
 }
 
-const diag={version:'0.1.13',started:new Date().toISOString(),frames:[],events:[],errors:[],counts:{},benchmark:null};
+const diag={version:'0.1.14',started:new Date().toISOString(),frames:[],events:[],errors:[],counts:{},benchmark:null};
 function diagEvent(type,detail){diag.counts[type]=(diag.counts[type]||0)+1;if(diag.events.length>=80)diag.events.shift();diag.events.push({type,detail,t:Math.round(performance.now())})}
 function diagError(e){if(diag.errors.length<30)diag.errors.push(String(e).slice(0,500))}
 if(typeof window.addEventListener==='function'){window.addEventListener('error',e=>diagError(e.message));window.addEventListener('unhandledrejection',e=>diagError(e.reason));}
@@ -1489,7 +1491,7 @@ function benchSector(now){
  diagEvent('stressSetup',{map,target,actual});
  // Benchmark input is intentionally locked; settings and Pilot cannot alter the workload.
  function lock(){
-  for(const el of document.querySelectorAll?.('#battle nav button,#battle footer button')||[])el.disabled=true;
+  for(const el of document.querySelectorAll?.('#battle nav button:not(#benchStop),#battle footer button')||[])el.disabled=true;
  }
  if(typeof MutationObserver==='function'&&$('bar')){
   benchPhase.lock=new MutationObserver(lock);
@@ -1508,6 +1510,7 @@ function benchClosePhase(now){
   rafCallbacksPerSecond:p.rafTotalMs>0?Math.round(10000*p.rafSamples/p.rafTotalMs)/10:null});
  benchPhase=null;delete diag.benchmark.current
 }
+function stopBenchmark(){if(benchBackup)benchFinish(performance.now(),'cancelled')}
 function benchFinish(now,status){
  benchClosePhase(now);diag.benchmark={status,durationSeconds:Math.round((now-benchStart)/1000),sectors:benchResults};
  const restore=JSON.parse(benchBackup);
