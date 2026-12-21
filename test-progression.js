@@ -1,0 +1,31 @@
+const assert=require('node:assert/strict');
+const source=require('node:fs').readFileSync('index.html','utf8').split('<script>')[1].split('</script>')[0];
+const noop=()=>{}, nodes={},ctx=new Proxy({},{get:(_,key)=>key==='createRadialGradient'?()=>({addColorStop:noop}):noop});
+const document={getElementById:id=>nodes[id]??={close:noop,showModal:noop,getContext:()=>ctx},createElement:()=>({getContext:()=>ctx})},window={},localStorage={},requestAnimationFrame=noop;
+eval(source+';('+test.toString()+')();');
+function test(){
+ const sunday=new Date(2026,11,20,23,59),monday=new Date(2026,11,21);
+ assert.equal(periodicPeriod('daily',monday)-periodicPeriod('daily',sunday),1);
+ assert.equal(periodicPeriod('weekly',monday)-periodicPeriod('weekly',sunday),7);
+ const mode='daily:'+periodicPeriod('daily',monday),r=periodicSpec(mode);
+ start(r.map,mode);assert.equal(G.i,r.map);assert.equal(G.hp,18);
+ const oldScrap=data.scrap;
+ finish(true);assert.equal(data.scrap,oldScrap+25);assert.deepEqual(data.stars,{});
+ start(r.map,mode);finish(true);assert.equal(data.scrap,oldScrap+25);
+ start(0);finish(true);assert.equal(data.stars[0],3);assert.equal(data.scrap,oldScrap+25+21+10);
+ start(0);finish(true);assert.equal(data.scrap,oldScrap+25+21+10);
+ claimMilestone('first');claimMilestone('first');assert.equal(data.scrap,oldScrap+25+21+10+15);
+ start(0,'endless');G.wave=12;G.active=true;G.count=0;step(0);assert.equal(data.survivalCleared,12);
+ start(0);const [x,y]=maps[0][1][0];preview({x,y},0);build(0);
+ const before=G.cash, [tx,ty]=maps[0][1].find(([u,v])=>!blocked({x:u,y:v}));
+ preview({x:tx,y:ty},1);build(1);assert.equal(G.units.length,2);
+ undoLastTower();assert.equal(G.cash,before);assert.equal(G.units.length,1);
+ G.wave=5;launch();assert(canRestartWave());
+ const hp=G.hp,cash=G.cash,xp=data.xp,squad=JSON.stringify(G.units);
+ const drop=roll(0,false);G.drops.push(drop);data.xp+=50;creditKill(G.hero);G.hp=2;G.cash=99;
+ const uid=data.uid;G.paused=true;restartWave();assert.equal(G.wave,6);
+ assert.equal(G.hp,hp);assert.equal(G.cash,cash);assert.equal(data.xp,xp);assert.equal(JSON.stringify(G.units),squad);
+ assert(!data.gear.includes(drop));assert.equal(data.uid,uid);assert.deepEqual(data.mastery,{});
+ help(0,1);assert(app.innerHTML.includes('Next lesson'));
+ console.log('Progression, calendar rewards, restart rollback and training passed');
+}

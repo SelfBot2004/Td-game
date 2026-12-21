@@ -20,4 +20,8 @@ jobs:
       - name: Compile maps and game
         run: python3 build.py
       - name: Gameplay regression
-        run: node test.js ${{ matrix.seed }}
+        run: |
+          node test.js ${{ matrix.seed }}
+          node diagnostics-test.js
+          node test-gear.js
+          node test-progression.js

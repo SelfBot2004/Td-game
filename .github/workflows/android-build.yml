@@ -25,6 +25,8 @@ jobs:
           python3 build.py
           node test.js 1
           node diagnostics-test.js
+          node test-gear.js
+          node test-progression.js
           mkdir -p android/app/src/main/assets
           cp index.html android/app/src/main/assets/index.html
       - name: Build APK
