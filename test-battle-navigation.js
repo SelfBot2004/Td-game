@@ -18,5 +18,14 @@ function test(){
  const suspended=data.checkpoint;benchBackup='{}';
  assert(!requestBattle(0,'campaign'));navigateBack();assert.equal(data.checkpoint,suspended);
  benchBackup=null;resumeBattle();assert.equal(G.wave,3);assert(G.hero);
+ const events=diag.events.length;
+ home();launch();assert.equal(diag.events.length,events);
+ start(0);G.hero={k:0,x:300,y:120};G.units=[G.hero];G.wave=5;
+ G.paused=true;launch();G.paused=false;launch();launch();
+ assert.deepEqual(diag.events.slice(events).filter(x=>x.type==='launch').map(x=>x.detail.wave),[6]);
+ pauseGame();diagnostics();assert(G.paused);closeDiagnostics();assert(G.paused);
+ assert.match(elements.modal.innerHTML,/Suspend to chart/);
+ diagnostics();navigateBack();assert(G.paused);navigateBack();assert(!G.paused);
+ home();diagnostics();navigateBack();assert.equal(G,null);assert(!diagnosticsOpen);
  console.log('Battle navigation: suspend, preserve, cancel, confirm, back, benchmark and resume passed');
 }

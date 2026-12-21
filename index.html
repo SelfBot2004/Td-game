@@ -203,9 +203,9 @@ function scoreTick(){
 }
 function screen(html){
  if(G&&!G.over&&G.hero&&!benchBackup)checkpoint();
- pendingBattle=null;campaignQueue=null;G=null;modal.close();app.innerHTML=`<main class=menuShell><header><div><label>Frontier defence</label><h1>RIFT<span style="color:#83f6ce">WATCH</span></h1></div><div class=row>${btn('Home','home()')}${btn('Commander '+level()+(points()?' • +'+points():''),'locker()')}${btn(data.sound?'Sound on':'Muted','data.sound=!data.sound;save();this.textContent=data.sound?"Sound on":"Muted"'.replaceAll('"',"'"))}</div></header>${startupSaveError?'<p role="status">Previous save could not be loaded. Its data was retained.</p>':''}${volatile?'<p>Storage unavailable • Progress lasts this session only</p>':''}${html}</main>`;app.scrollTop=0
+ pendingBattle=null;campaignQueue=null;diagnosticsOpen=false;diagnosticsReturn=null;G=null;modal.close();app.innerHTML=`<main class=menuShell><header><div><label>Frontier defence</label><h1>RIFT<span style="color:#83f6ce">WATCH</span></h1></div><div class=row>${btn('Home','home()')}${btn('Commander '+level()+(points()?' • +'+points():''),'locker()')}${btn(data.sound?'Sound on':'Muted','data.sound=!data.sound;save();this.textContent=data.sound?"Sound on":"Muted"'.replaceAll('"',"'"))}</div></header>${startupSaveError?'<p role="status">Previous save could not be loaded. Its data was retained.</p>':''}${volatile?'<p>Storage unavailable • Progress lasts this session only</p>':''}${html}</main>`;app.scrollTop=0
 }
-let campaignQueue=null,pendingBattle=null;
+let campaignQueue=null,pendingBattle=null,diagnosticsOpen=false,diagnosticsReturn=null;
 function beginRequestedBattle(i,mode,pilot){
  if(pilot===2){campaignAutoEquip();save()}
  start(i,mode,false,pilot===2,pilot===1);
@@ -238,6 +238,7 @@ function confirmBattleRequest(){
 function navigateBack(){
  if(benchBackup)return;
  if(pendingBattle){cancelBattleRequest();return}
+ if(diagnosticsOpen){closeDiagnostics();return}
  if(G&&intelOwner===G&&G.paused){closeWaveIntel();return}
  if(G&&!G.over){
   if(G.paused){modal.close();G.paused=false;return}
@@ -678,7 +679,11 @@ function findTarget(p){
  }
  return best
 }
-function exportSave(){const blob=new Blob([JSON.stringify(data)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='riftwatch-save.json';a.click();URL.revokeObjectURL(url)}
+function exportSave(){
+ if(benchBackup)return;
+ const raw=JSON.stringify(data);
+ if(typeof RiftAndroid!=='undefined'&&typeof RiftAndroid.exportProgress==='function'){RiftAndroid.exportProgress(raw);return}
+ const blob=new Blob([raw],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='riftwatch-save.json';a.click();URL.revokeObjectURL(url)}
 function acceptSave(raw){
  if(benchBackup||G&&!G.over)return false;
  try{
@@ -692,6 +697,8 @@ function acceptSave(raw){
  }catch{alert('Could not import this save. Existing progress was kept.');return false}
 }
 function importSave(){
+ if(benchBackup||G&&!G.over)return;
+ if(typeof RiftAndroid!=='undefined'&&typeof RiftAndroid.importProgress==='function'){RiftAndroid.importProgress();return}
  const input=document.createElement('input');
  input.type='file';input.accept='.json,application/json';
  input.onchange=async()=>{
@@ -967,9 +974,8 @@ function restartWave(){
  modal.close();note('Wave '+G.wave+' restarted');checkpoint();controls();
 }
 function launch(){
- diagEvent('launch',{wave:G?.wave});
- if(!G.hero||G.active||G.over||G.draft||G.pick||G.selected||G.aim||G.paused)return;
- G.active=true;G.delay=0;G.wave++;G.count=countWave(G.wave);G.spawn=0;G.heal=1;rememberWave();checkpoint();controls();sound(310);
+ if(!G?.hero||G.active||G.over||G.draft||G.pick!=null||G.selected||G.aim||G.paused)return;
+ G.active=true;G.delay=0;G.wave++;diagEvent('launch',{wave:G.wave});G.count=countWave(G.wave);G.spawn=0;G.heal=1;rememberWave();checkpoint();controls();sound(310);
  note(G.wave%6===0?'Boss wave • Gear drop':G.wave===2?'Runners incoming':G.wave===3?'Armour • Rail ignores plating':G.wave===5?'Purple medics heal their swarm':'Wave '+G.wave)
 }
 function spawn(){
@@ -1427,7 +1433,7 @@ function draw(){
  }ctx.globalAlpha=1;if(shake)ctx.restore();drawFeel(feel,feelTime);hud()
 }
 
-const diag={version:'0.1.12',started:new Date().toISOString(),frames:[],events:[],errors:[],counts:{},benchmark:null};
+const diag={version:'0.1.13',started:new Date().toISOString(),frames:[],events:[],errors:[],counts:{},benchmark:null};
 function diagEvent(type,detail){diag.counts[type]=(diag.counts[type]||0)+1;if(diag.events.length>=80)diag.events.shift();diag.events.push({type,detail,t:Math.round(performance.now())})}
 function diagError(e){if(diag.errors.length<30)diag.errors.push(String(e).slice(0,500))}
 if(typeof window.addEventListener==='function'){window.addEventListener('error',e=>diagError(e.message));window.addEventListener('unhandledrejection',e=>diagError(e.reason));}
@@ -1450,12 +1456,20 @@ async function copyDiagnostics(){
  announce('Automatic copy is unavailable. The report is selected; choose Copy, or press Ctrl+C / Command+C.');
  return 'manual';
 }
-function diagnostics(){if(G&&!G.over)G.paused=true;modal.close();modal.innerHTML='<h2>Diagnostics</h2><p>Copy this report and paste it into ChatGPT. No account details or save inventory included.</p><p>Benchmark reports requested and placed units, draw-call rate and browser callback rate separately. Keep this screen visible throughout the run.</p><textarea id="diagText" aria-label="Diagnostics report" readonly style="width:100%;height:160px"></textarea><p id="diagCopyStatus" role="status" aria-live="polite"></p><p>'+btn('Copy report','copyDiagnostics()','go')+btn('5-minute benchmark','beginBenchmark()')+btn('Close','modal.close();if(G)G.paused=false')+'</p>';modal.showModal();$('diagText').value=diagReport()}
+function closeDiagnostics(){
+ const back=diagnosticsReturn;diagnosticsOpen=false;diagnosticsReturn=null;modal.close();
+ if(back?.battle===G&&G&&!G.over){G.paused=false;if(back.paused)pauseGame()}
+}
+function diagnostics(){
+ if(!diagnosticsOpen)diagnosticsReturn={battle:G,paused:!!G?.paused};
+ diagnosticsOpen=true;
+ if(G&&!G.over){G.paused=true;hud()}
+ modal.close();modal.innerHTML='<h2>Diagnostics</h2><p>Copy this report and paste it into ChatGPT. No account details or save inventory included.</p><p>Benchmark reports requested and placed units, draw-call rate and browser callback rate separately. Keep this screen visible throughout the run.</p><textarea id="diagText" aria-label="Diagnostics report" readonly style="width:100%;height:160px"></textarea><p id="diagCopyStatus" role="status" aria-live="polite"></p><p>'+btn('Copy report','copyDiagnostics()','go')+btn('5-minute benchmark','beginBenchmark()')+btn('Close','closeDiagnostics()')+'</p>';modal.showModal();$('diagText').value=diagReport()}
 let benchBackup=null,benchStart=0,benchResults=[],benchPhase=null;
 const benchmarkPlan=[[0,25],[4,50],[8,100]],benchmarkPhaseMs=100000;
 function beginBenchmark(){
  if(benchBackup||document.hidden)return;
- checkpoint();stopCampaignPilot();benchBackup=JSON.stringify(data);benchStart=performance.now();
+ diagnosticsOpen=false;diagnosticsReturn=null;checkpoint();stopCampaignPilot();benchBackup=JSON.stringify(data);benchStart=performance.now();
  benchResults=[];diag.frames=[];diag.benchmark={status:'running',plannedDurationSeconds:300,sectors:benchResults};
  modal.close();benchSector(benchStart)
 }
