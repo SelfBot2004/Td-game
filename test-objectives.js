@@ -1,0 +1,30 @@
+const assert=require('node:assert/strict'),fs=require('node:fs');
+const script=fs.readFileSync('index.html','utf8').split('<script>')[1].split('</script>')[0];
+const nodes={},noop=()=>{},ctx=new Proxy({},{get:(_,k)=>k==='createRadialGradient'?()=>({addColorStop:noop}):noop});
+const document={getElementById:id=>nodes[id]??={close:noop,showModal:noop,getContext:()=>ctx},createElement:()=>({getContext:()=>ctx})},window={},localStorage={},requestAnimationFrame=noop;
+eval(script+';('+checks.toString()+')()');
+function checks(){
+ start(0,'challenge');G.time=1;
+ const boss={k:4,hp:65,max:100,x:100,y:100};
+ const ally={k:0,hp:100,max:100,x:120,y:100},far={k:0,hp:100,max:100,x:400,y:100};
+ G.mobs=[boss,ally,far];
+ assert.equal(bossPhase(boss),1);assert.equal(boss.bossPhase,2);assert.equal(ally.shield,undefined);
+ G.time=1.8;bossPhase(boss);assert.equal(ally.shield,20);assert.equal(far.shield,undefined);assert.equal(boss.shield,undefined);
+ boss.hp=28;assert.equal(bossPhase(boss),1.18);boss.hp=50;assert.equal(bossPhase(boss),1.18);
+ const carried=JSON.parse(JSON.stringify(boss));assert.equal(bossPhase(carried),1.18);
+ G.mode='campaign';assert.equal(bossPhase({k:4,hp:28,max:100}),1);
+ const d={},state={i:1,mode:'campaign',units:[{k:1},{k:2},{k:3}]};
+ assert.equal(claimOptionalGoal(d,state,false),0);
+ assert.equal(claimOptionalGoal(d,state,true,true),0);
+ assert.equal(claimOptionalGoal(d,{...state,pilotUsed:true},true),0);
+ assert.equal(claimOptionalGoal(d,state,true),8);
+ assert.equal(claimOptionalGoal(JSON.parse(JSON.stringify(d)),state,true),0);
+ assert.equal(claimOptionalGoal(d,{i:2,mode:'campaign',units:[{k:1,ranks:[3,0,0]}]},true),8);
+ assert.equal(claimOptionalGoal(d,{i:0,mode:'campaign',hp:17},true),8);
+ G=null;
+ const played=[],amp={value:0,setTargetAtTime:noop,setValueAtTime:noop,exponentialRampToValueAtTime:noop};
+ audio={currentTime:0,state:'running',destination:{},createGain:()=>({gain:amp,connect:noop,disconnect:noop}),createOscillator:()=>({frequency:{value:0},connect:noop,disconnect:noop,start:at=>played.push(at),stop:noop})};
+ data.music=true;scoreTick();const n=played.length;assert(n>0);scoreTick();assert.equal(played.length,n);
+ audio.currentTime=1;scoreTick();assert(played.length>n);data.music=false;const end=played.length;audio.currentTime=2;scoreTick();assert.equal(played.length,end);
+ console.log('Boss phase, optional rewards, save round trip and score scheduling passed');
+}

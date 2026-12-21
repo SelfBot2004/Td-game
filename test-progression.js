@@ -12,9 +12,9 @@ function test(){
  const oldScrap=data.scrap;
  finish(true);assert.equal(data.scrap,oldScrap+25);assert.deepEqual(data.stars,{});
  start(r.map,mode);finish(true);assert.equal(data.scrap,oldScrap+25);
- start(0);finish(true);assert.equal(data.stars[0],3);assert.equal(data.scrap,oldScrap+25+21+10);
- start(0);finish(true);assert.equal(data.scrap,oldScrap+25+21+10);
- claimMilestone('first');claimMilestone('first');assert.equal(data.scrap,oldScrap+25+21+10+15);
+ start(0);finish(true);assert.equal(data.stars[0],3);assert.equal(data.scrap,oldScrap+25+21+10+8);
+ start(0);finish(true);assert.equal(data.scrap,oldScrap+25+21+10+8);
+ claimMilestone('first');claimMilestone('first');assert.equal(data.scrap,oldScrap+25+21+10+8+15);
  start(0,'endless');G.wave=12;G.active=true;G.count=0;step(0);assert.equal(data.survivalCleared,12);
  start(0);const [x,y]=maps[0][1][0];preview({x,y},0);build(0);
  const before=G.cash, [tx,ty]=maps[0][1].find(([u,v])=>!blocked({x:u,y:v}));

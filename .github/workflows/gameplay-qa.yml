@@ -25,3 +25,6 @@ jobs:
           node diagnostics-test.js
           node test-gear.js
           node test-progression.js
+          node test-fusion.js
+          node test-objectives.js
+          node test-endurance.js

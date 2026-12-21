@@ -15,7 +15,10 @@ function test(){
  assert(restoreLoadout(0));assert(favouriteGear(14));favouritesOnly=true;
  assert.deepEqual(filterGear().map(g=>g.id),[14]);
  change(14,2);assert(data.gear.some(g=>g.id===14));
- scrapCommon();assert(data.gear.some(g=>g.id===14));assert(!data.gear.some(g=>g.id===13));
+ scrapCommon();assert(data.gear.some(g=>g.id===14));assert(data.gear.some(g=>g.id===13));
+ assert(restoreLoadout(1));assert(restoreLoadout(0));
+ delete data.loadouts[1];scrapCommon();assert(!data.gear.some(g=>g.id===13));
+ data.loadouts[1]=[13,12,null];
  assert(!restoreLoadout(1));assert.deepEqual(data.wear,[11,12,null]);
  data.loadouts[2]=[12,11,null];assert(!restoreLoadout(2));
  assert.deepEqual(JSON.parse(localStorage.riftwatch1).wear,[11,12,null]);

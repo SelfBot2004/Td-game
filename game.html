@@ -87,7 +87,7 @@ const slots=['Rifle','Suit','Core'], rarities=['Standard','Rare','Epic','Legenda
 const guns=[['Commander',0,212,19,.51,'Rifle'],['Vulcan',85,161,9,.23,'Rapid'],['Arc',125,158,21,.82,'Chain'],['Siege',155,225,45,1.42,'Blast'],['Cryo',95,154,14,.64,'Slow'],['Rail',180,280,90,1.65,'Pierce armour'],['Inferno',145,115,12,.32,'Area burn'],['Venom',135,170,9,.65,'Poison'],['Beacon',160,145,8,.9,'Squad support']];
 const $=id=>document.getElementById(id), app=$('app'),modal=$('modal');
 const btn=(s,f,k='',off=false)=>`<button class="${k}" onclick="${f}" ${off?'disabled':''}>${s}</button>`;
-let data={uiSize:0,leftHanded:false,colourAid:false,snapPlacement:false,confirmPlacement:false,xp:0,stars:{},gear:[],wear:[null,null,null],scrap:0,skill:[0,0,0],uid:0,sound:true},volatile=false;
+let data={screenShake:0,haptics:false,uiSize:0,leftHanded:false,colourAid:false,snapPlacement:false,confirmPlacement:false,xp:0,stars:{},gear:[],wear:[null,null,null],scrap:0,skill:[0,0,0],uid:0,sound:true},volatile=false;
 try{Object.assign(data,JSON.parse(localStorage.riftwatch1||'{}'))}catch(e){volatile=true;if(typeof diagError==='function')diagError(e)}
 function applyAccessibility(){app.classList?.toggle('largeUI',data.uiSize===1);app.classList?.toggle('leftHanded',data.leftHanded===true)}
 applyAccessibility();
@@ -100,6 +100,44 @@ let page=0,G=null,ctx,bg,audio;
 function sound(f,d=.08){
  if(!data.sound||!window.AudioContext)return;
  try{audio??=new AudioContext();let o=audio.createOscillator(),a=audio.createGain();o.connect(a);a.connect(audio.destination);o.frequency.value=f;o.frequency.exponentialRampToValueAtTime(f*.45,audio.currentTime+d);a.gain.value=.055;a.gain.exponentialRampToValueAtTime(.001,audio.currentTime+d);o.start();o.stop(audio.currentTime+d)}catch{}
+}
+// Original offline score. One small synth voice pair at a time; independent of SFX.
+const scoreMotifs=[
+ [0,7,3,5,0,10,7,3],[0,7,12,10,0,5,7,3],[0,3,7,10,5,3,5,7],
+ [0,1,7,8,0,5,8,7],[0,4,7,11,12,7,4,2],[0,5,12,7,10,5,7,3],
+ [0,3,10,12,7,10,5,3],[0,7,14,12,7,3,2,7],[0,1,5,10,8,5,3,1],
+ [0,6,7,1,0,8,6,3]
+];
+let scoreBus=null,scoreNext=0,scoreBeat=0,scoreScene=-2;
+function toggleScore(){
+ data.music=data.music!==true;save();
+ if(data.music&&window.AudioContext){try{audio??=new AudioContext();audio.resume()}catch{}}
+ if(scoreBus&&audio)scoreBus.gain.setTargetAtTime(data.music?.45:0,audio.currentTime,.045);
+ settingsMenu()
+}
+function scoreNote(midi,at,hold,vol,kind){
+ const osc=audio.createOscillator(),voice=audio.createGain();
+ osc.type=kind;osc.frequency.value=440*2**((midi-69)/12);
+ voice.gain.setValueAtTime(.0001,at);voice.gain.exponentialRampToValueAtTime(vol,at+.06);
+ voice.gain.exponentialRampToValueAtTime(.0001,at+hold);
+ osc.connect(voice);voice.connect(scoreBus);osc.onended=()=>{osc.disconnect();voice.disconnect()};
+ osc.start(at);osc.stop(at+hold+.01);
+}
+function scoreTick(){
+ if(!audio||audio.state!=='running')return;
+ const open=data.music===true&&!G?.paused&&!G?.over&&!document.hidden&&!benchBackup;
+ const now=audio.currentTime;
+ if(!open){if(scoreBus&&scoreScene!==-2){scoreBus.gain.setTargetAtTime(0,now,.06);scoreScene=-2}return}
+ if(!scoreBus){scoreBus=audio.createGain();scoreBus.gain.value=0;scoreBus.connect(audio.destination)}
+ const scene=G?.w??-1;
+ if(scoreScene!==scene){scoreScene=scene;scoreBeat=0;scoreNext=now+.025;scoreBus.gain.setTargetAtTime(.45,now,.08)}
+ if(scoreNext>now+.075)return;
+ const beat=scene<0?.50:.30+(Math.max(0,scene)%4)*.04;
+ const at=Math.max(now+.012,scoreNext),idx=scoreBeat++%8,motif=scene<0?[0,7,10,5,3,7,5,2]:scoreMotifs[scene];
+ const base=scene<0?53:48+((scene*7)%12);
+ scoreNote(base+motif[idx],at,beat*.86,.055,'triangle');
+ if(idx%2===0)scoreNote(base-12+(idx>=4?5:0),at,beat*1.35,.035,'sine');
+ scoreNext=at+beat;
 }
 function screen(html){
  G=null;modal.close();app.innerHTML=`<main class=menuShell><header><div><label>Frontier defence</label><h1>RIFT<span style="color:#83f6ce">WATCH</span></h1></div><div class=row>${btn('Home','home()')}${btn('Commander '+level()+(points()?' • +'+points():''),'locker()')}${btn(data.sound?'Sound on':'Muted','data.sound=!data.sound;save();this.textContent=data.sound?"Sound on":"Muted"'.replaceAll('"',"'"))}</div></header>${volatile?'<p>Storage unavailable • Progress lasts this session only</p>':''}${html}</main>`;app.scrollTop=0
@@ -123,7 +161,20 @@ function sector(w){
  page=w;let [n,c,,item]=worlds[w];
  screen(`<div class="menuNav"><div><label>World ${w+1} / 10 · ${worlds[w][4]}</label><h2 style="color:${c}">${n}</h2></div>${btn('‹ Worlds','worldSelect()')}</div><small>Signature loot: ${item} · ${perks[w]} · ${planetRules[w]}</small><div class="levelGrid">${['Approach','Relay','Bastion','Citadel'].map((name,j)=>{let i=w*4+j;return `<button class="levelTile" onclick="mission(${i})" ${unlocked(i)?'':'disabled'}>${routePreview(i,c)}<label>Sector ${i+1} · ${name}</label><b>${maps[i][2]}</b><small class="gold">${unlocked(i)?'★'.repeat(data.stars[i]||0)+'☆'.repeat(3-(data.stars[i]||0)):('Locked · Clear sector '+i)}</small><small>12 waves · ${Math.round(maps[i][3])}m route</small></button>`}).join('')}</div>`)
 }
-function mission(i){if(!unlocked(i))return;let w=i>>2;screen(`<div class="menuNav"><div><label>${worlds[w][0]} / sector ${i+1}</label><h2>${maps[i][2]}</h2></div>${btn('‹ Levels','sector('+w+')')}</div><div class="missionPanel">${routePreview(i,worlds[w][1])}<div><label>Mission briefing</label><p>Defend 12 waves. Boss encounters on waves 6 and 12.</p><p class="gold">${'★'.repeat(data.stars[i]||0)+'☆'.repeat(3-(data.stars[i]||0))}</p><small>Best wave: ${data.records?.[i]?.bestWave||0} · Best integrity: ${data.records?.[i]?.bestHP||0}/20</small><div class="missionActions">${btn('Deploy','start('+i+')','go')}${btn('Autopilot deploy','start('+i+');G.pilot=true;G.auto=true;G.delay=1')}${btn('Hardcore','start('+i+',\'challenge\')')}</div></div></div>`)}
+function optionalGoal(i,g=null){
+ const towers=g?.units?.filter(u=>u.k>0)||[];
+ if(i%3===0)return {label:'Reactor shield',target:'Finish with 17+ integrity',live:(g?.hp??0)+'/17 HP',met:(g?.hp??0)>=17,bonus:8};
+ if(i%3===1){const n=new Set(towers.map(u=>u.k)).size;return {label:'Combined arms',target:'Finish with 3 different tower types',live:n+'/3 types',met:n>=3,bonus:8}}
+ const n=Math.max(0,...towers.map(u=>Math.max(...(u.ranks||[0,0,0]))));
+ return {label:'Specialist',target:'Finish with a tier‑3 tower path',live:n+'/3 tier',met:n>=3,bonus:8}
+}
+function goalClaimed(d,i){return d.optionalGoals?.[i]===true}
+function claimOptionalGoal(d,g,win,benchmark=false){
+ if(!win||benchmark||g.mode!=='campaign'||(g.pilot||g.pilotUsed)||goalClaimed(d,g.i))return 0;
+ const spec=optionalGoal(g.i,g);if(!spec.met)return 0;
+ (d.optionalGoals??={})[g.i]=true;return spec.bonus
+}
+function mission(i){if(!unlocked(i))return;let w=i>>2;const goal=optionalGoal(i);screen(`<div class="menuNav"><div><label>${worlds[w][0]} / sector ${i+1}</label><h2>${maps[i][2]}</h2></div>${btn('‹ Levels','sector('+w+')')}</div><div class="missionPanel">${routePreview(i,worlds[w][1])}<div><label>Mission briefing</label><p>Defend 12 waves. Boss encounters on waves 6 and 12.</p><p><b>Optional · ${goal.label}</b><br>${goal.target} · ${goalClaimed(data,i)?'Reward collected':'+8 scrap once (manual campaign)'}</p><p class="gold">${'★'.repeat(data.stars[i]||0)+'☆'.repeat(3-(data.stars[i]||0))}</p><small>Best wave: ${data.records?.[i]?.bestWave||0} · Best integrity: ${data.records?.[i]?.bestHP||0}/20</small><div class="missionActions">${btn('Deploy','start('+i+')','go')}${btn('Autopilot deploy','start('+i+');G.pilot=true;G.auto=true;G.delay=1')}${btn('Hardcore','start('+i+',\'challenge\')')}</div></div></div>`)}
 function periodicPeriod(kind,now=new Date()){
  const day=Math.floor(Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())/86400000);
  return kind==='daily'?day:day-((day+3)%7+7)%7;
@@ -163,7 +214,7 @@ function quality(){return data.quality??2}
 function setQuality(q){data.quality=q;data.lowFX=q===0;save();settingsMenu()}
 function setAccess(key,value){data[key]=value;applyAccessibility();save();settingsMenu()}
 function accessToggle(label,key){const on=data[key]===true;return btn(label+': '+(on?'On':'Off'),`setAccess('${key}',${!on})`,on?'on':'')}
-function settingsMenu(){screen(`<h2>Settings</h2><label>Graphics quality</label><div class="menuSettings">${qualityNames.map((n,q)=>btn(n,`setQuality(${q})`,quality()===q?'on':'')).join('')}</div><label>Frame limit</label><div class="menuSettings">${[30,60,90,0].map(n=>btn(n?n+' FPS':'Unlimited',`data.fpsLimit=${n};save();settingsMenu()`,(data.fpsLimit??0)===n?'on':'')).join('')}</div><div class="menuSettings">${btn(data.sound?'Sound on':'Sound off','data.sound=!data.sound;save();settingsMenu()')}${btn(data.lowFX?'Reduced effects':'Full effects','data.lowFX=!data.lowFX;save();settingsMenu()')}</div><label>Accessibility</label><div class="menuSettings">${btn(data.uiSize===1?'UI size: Large':'UI size: Standard',`setAccess('uiSize',${data.uiSize===1?0:1})`,data.uiSize===1?'on':'')}${accessToggle('Left-handed controls','leftHanded')}${accessToggle('Colour-independent cues','colourAid')}</div><label>Placement</label><div class="menuSettings">${accessToggle('Snap to grid','snapPlacement')}${accessToggle('Confirm before building','confirmPlacement')}</div><div class="menuSettings">${btn('Diagnostics','diagnostics()')}${btn('Export save','exportSave()')}${btn('Import save','importSave()')}${btn('Training','help()')}</div>`)}
+function settingsMenu(){screen(`<h2>Settings</h2><label>Graphics quality</label><div class="menuSettings">${qualityNames.map((n,q)=>btn(n,`setQuality(${q})`,quality()===q?'on':'')).join('')}</div><label>Frame limit</label><div class="menuSettings">${[30,60,90,0].map(n=>btn(n?n+' FPS':'Unlimited',`data.fpsLimit=${n};save();settingsMenu()`,(data.fpsLimit??0)===n?'on':'')).join('')}</div><div class="menuSettings">${btn(data.sound?'Sound on':'Sound off','data.sound=!data.sound;save();settingsMenu()')}${btn(data.music?'Music on':'Music off','toggleScore()')}${btn(data.lowFX?'Reduced effects':'Full effects','data.lowFX=!data.lowFX;save();settingsMenu()')}</div><label>Accessibility</label><div class="menuSettings">${btn(data.uiSize===1?'UI size: Large':'UI size: Standard',`setAccess('uiSize',${data.uiSize===1?0:1})`,data.uiSize===1?'on':'')}${accessToggle('Left-handed controls','leftHanded')}${accessToggle('Colour-independent cues','colourAid')}</div><label>Impact feedback</label><div class="menuSettings">${[0,1,2].map((v)=>btn(['Shake off','Shake subtle','Shake strong'][v],`setAccess('screenShake',${v})`,(data.screenShake??0)===v?'on':'')).join('')}${accessToggle('Haptics','haptics')}</div><small>Reduced effects or system reduced motion turn off shake and vibration.</small><label>Placement</label><div class="menuSettings">${accessToggle('Snap to grid','snapPlacement')}${accessToggle('Confirm before building','confirmPlacement')}</div><div class="menuSettings">${btn('Diagnostics','diagnostics()')}${btn('Export save','exportSave()')}${btn('Import save','importSave()')}${btn('Training','help()')}</div>`)}
 
 function roll(w,guaranteed){
  let r=Math.random(),q=guaranteed||(data.lootPity||0)>=19?3:r<.04?3:r<.22?2:r<.62?1:0;data.lootPity=q===3?0:(data.lootPity||0)+1;data.collection??={};data.collection[w+':'+q]=true;
@@ -178,11 +229,11 @@ function change(id,action){
  let g=data.gear.find(x=>x.id===id);if(!g)return;
  if(action===0)data.wear[g.s]=id;
  if(action===1&&g.rank<5&&data.scrap>=10*(g.rank+1)){data.scrap-=10*++g.rank}
- if(action===2&&!g.locked&&!g.favourite&&!data.wear.includes(id)){data.scrap+=5*(g.q+1)+g.rank*5;data.gear=data.gear.filter(x=>x!==g)}
+ if(action===2&&!protectedGear(g)){data.scrap+=5*(g.q+1)+g.rank*5;data.gear=data.gear.filter(x=>x!==g)}
  save();locker(true)
 }
 function setBonus(){const gear=slots.map((_,s)=>equipped(s));return gear.every(g=>g&&g.w===gear[0].w)?1.10:1}
-function scrapCommon(){const spare=data.gear.filter(g=>g.q===0&&!g.locked&&!g.favourite&&!data.wear.includes(g.id));data.scrap+=spare.reduce((n,g)=>n+5+g.rank*5,0);data.gear=data.gear.filter(g=>!spare.includes(g));save();locker(true)}
+function scrapCommon(){const spare=data.gear.filter(g=>g.q===0&&!protectedGear(g));data.scrap+=spare.reduce((n,g)=>n+5+g.rank*5,0);data.gear=data.gear.filter(g=>!spare.includes(g));save();locker(true)}
 function reroll(id){const g=data.gear.find(g=>g.id===id);if(!g||g.locked||data.scrap<30)return;data.scrap-=30;g.roll=Math.max(g.roll,4+g.q*6+g.w+Math.floor(Math.random()*6));save();locker(true)}
 function autoEquip(){for(let s=0;s<slots.length;s++){const best=data.gear.filter(g=>g.s===s).sort((a,b)=>bonus(b)-bonus(a)||b.q-a.q)[0];if(best)data.wear[s]=best.id}save();locker(true)}
 function resetTraining(){data.skill=[0,0,0];save();locker(true)}
@@ -209,6 +260,46 @@ function restoreLoadout(i){
  if(!loadoutNames[i]||!validateLoadout(wear)){loadoutStatus='Loadout missing or contains unavailable gear. Equipment unchanged.';locker(true);return false}
  data.wear=wear.slice();save();loadoutStatus=loadoutNames[i]+' equipped.';locker(true);return true;
 }
+const fusionCosts=[30,65];
+let fusionPending=null,fusionStatus='';
+function protectedGear(g){
+ return !!(g.locked||g.favourite||data.wear.includes(g.id)||
+  (Array.isArray(data.loadouts)&&data.loadouts.some(w=>Array.isArray(w)&&w.includes(g.id))));
+}
+function fusionRecipe(s,q){
+ if(!Number.isInteger(s)||s<0||s>=slots.length||!Number.isInteger(q)||q<0||q>=fusionCosts.length)return null;
+ const ids=new Map();for(const g of data.gear)ids.set(g?.id,(ids.get(g?.id)||0)+1);
+ const candidates=data.gear.filter(g=>g&&g.s===s&&g.q===q&&Number.isSafeInteger(g.id)&&g.id>0&&
+  Number.isInteger(g.w)&&g.w>=0&&g.w<worlds.length&&Number.isFinite(g.roll)&&Number.isInteger(g.rank)&&g.rank>=0&&g.rank<=5&&!protectedGear(g))
+ .sort((a,b)=>bonus(a)-bonus(b)||a.id-b.id)
+ .filter(g=>ids.get(g.id)===1);
+ if(candidates.length<3)return null;
+ const parts=candidates.slice(0,3),planet=parts[2].w;
+ return {parts,planet,cost:fusionCosts[q],key:[s,q,...parts.map(g=>g.id),planet].join(':'),slot:s,quality:q+1};
+}
+function fuseGear(s,q,review=false){
+ const recipe=fusionRecipe(s,q);
+ if(!recipe||!Number.isFinite(data.scrap)||data.scrap<recipe.cost||!Number.isSafeInteger(data.uid)||data.uid<0||data.uid>=Number.MAX_SAFE_INTEGER||data.gear.some(g=>g.id===data.uid+1)){
+  fusionPending=null;fusionStatus='Fusion unavailable. No items or scrap spent.';locker(true);return false;
+ }
+ if(!review||fusionPending!==recipe.key){
+  fusionPending=recipe.key;fusionStatus='Review the three items and confirm fusion.';locker(true);return false;
+ }
+ const used=new Set(recipe.parts.map(g=>g.id));
+ const gear={id:data.uid+1,s:recipe.slot,q:recipe.quality,w:recipe.planet,rank:0,roll:4+recipe.quality*6+recipe.planet};
+ data.uid=gear.id;data.scrap-=recipe.cost;data.gear=[gear,...data.gear.filter(g=>!used.has(g.id))];
+ (data.collection??={})[gear.w+':'+gear.q]=true;
+ fusionPending=null;fusionStatus=rarities[gear.q]+' '+slots[gear.s]+' crafted.';save();locker(true);return true;
+}
+function fusionPanel(){
+ return '<h3>Fusion</h3><small>Combine three spare items in the same slot and rarity. Equipped, locked, favourited and saved loadout items are protected. Legendary gear remains a drop reward.</small><p role="status">'+fusionStatus+'</p><div class="row">'+slots.map((slot,s)=>fusionCosts.map((cost,q)=>{
+  const r=fusionRecipe(s,q), confirmed=r&&fusionPending===r.key;
+  return '<div class="card"><b>'+slot+': '+rarities[q]+' → '+rarities[q+1]+'</b><small>3 items + '+cost+' scrap</small>'+
+   (confirmed?'<small>Consumes '+r.parts.map(g=>worlds[g.w][0]+' +'+g.rank+' ('+bonus(g)+'%)').join(', ')+'; result: '+worlds[r.planet][0]+'</small>':'')+
+   btn(confirmed?'Confirm fusion':'Review fusion','fuseGear('+s+','+q+','+(!!confirmed)+')','',!r||data.scrap<cost)+
+   (confirmed?btn('Cancel','fusionPending=null;fusionStatus=String();locker(true)'):'')+'</div>';
+ }).join('')).join('')+'</div>';
+}
 function filterGear(){
  return data.gear.filter(g=>(slotFilter<0||g.s===slotFilter)&&(!lockedOnly||g.locked)&&(!favouritesOnly||g.favourite))
  .sort((a,b)=>Number(data.wear.includes(b.id))-Number(data.wear.includes(a.id))||
@@ -223,11 +314,11 @@ function locker(keep=false){
  <small>Level 5 unlocks Rally: +50% squad fire rate for 8 seconds, once per wave. Every level adds 3% rifle damage. All gear and training travel with you.</small>
  <div class=grid>${['Rifle damage +5%','Squad range +1%','Strike cooldown −0.5s'].map((n,i)=>btn(n+' • '+data.skill[i]+'/20',`if(points()>0){data.skill[${i}]++;save();locker()}`,'',!points()||data.skill[i]>=20)).join('')}</div>
  ${campaignAction()}${btn('Auto equip best stats','autoEquip()')}${btn('Reset training','resetTraining()')}<h2>Armoury · ${data.scrap} scrap</h2><small>Collection ${Object.keys(data.collection||{}).length}/40 planet rarities · Legendary guarantee within ${20-(data.lootPity||0)} drops · ${setBonus()>1?'Matching planet set: +10% squad damage':'Equip three items from one planet for +10% squad damage'}</small>${btn('Scrap unlocked standard spares','scrapCommon()')}<small>Equip one item per slot. Scrap spare gear to fund upgrades. Fire rate stacks. Each signature perk applies once.</small>
- <h3>Equipment loadouts</h3><div class=row>${loadoutNames.map((n,i)=>'<div class="card"><b>'+n+'</b>'+btn('Save current','storeLoadout('+i+')')+btn('Equip saved','restoreLoadout('+i+')','go',!Array.isArray(data.loadouts)||!Array.isArray(data.loadouts[i]))+'</div>').join('')}</div><p role="status">${loadoutStatus}</p>
+ ${fusionPanel()}<h3>Equipment loadouts</h3><div class=row>${loadoutNames.map((n,i)=>'<div class="card"><b>'+n+'</b>'+btn('Save current','storeLoadout('+i+')')+btn('Equip saved','restoreLoadout('+i+')','go',!Array.isArray(data.loadouts)||!Array.isArray(data.loadouts[i]))+'</div>').join('')}</div><p role="status">${loadoutStatus}</p>
  <div class=row>${btn('Favourites','favouritesOnly=!favouritesOnly;locker()',favouritesOnly?'on':'')}${['Stat','Rarity','Favourite'].map((n,i)=>btn('Sort: '+n,'gearSort='+i+';locker()',gearSort===i?'on':'')).join('')}</div>
  <div class=row>${['All',...slots].map((s,i)=>btn(s,'slotFilter='+(i-1)+';locker()',slotFilter===i-1?'on':'')).join('')}${btn('Locked only','lockedOnly=!lockedOnly;locker()',lockedOnly?'on':'')}</div>
  ${filterGear().length?'<div class=grid>'+filterGear().map(g=>{
- let on=data.wear.includes(g.id),cost=10*(g.rank+1);return `<div class="card ${on?'on':''}">${gearText(g)}${on?'':'<small>Base stat vs equipped '+(bonus(g)>=stat(g.s)?'+':'')+(bonus(g)-stat(g.s))+' percentage points</small>'}${btn(g.locked?'Unlock':'Lock',`lockGear(${g.id})`)} ${btn(g.favourite?'★ Favourited':'☆ Favourite',`favouriteGear(${g.id})`,g.favourite?'on':'')} ${btn(on?'Equipped':'Equip',`change(${g.id},0)`,'go',on)} ${btn('Improve roll · 30 scrap',`reroll(${g.id})`,'',g.locked||data.scrap<30)} ${btn(g.rank===5?'Max':'Boost '+cost,`change(${g.id},1)`,'',g.rank===5||data.scrap<cost)} ${on||g.locked||g.favourite?'':btn('Scrap +'+(5*(g.q+1)+g.rank*5),`change(${g.id},2)`)}</div>`}).join('')+'</div>':data.gear.length?'<p>No matching gear.</p>':'<p>Defeat your first boss on wave 6 to earn gear.</p>'}`);app.scrollTop=scroll
+ let on=data.wear.includes(g.id),cost=10*(g.rank+1);return `<div class="card ${on?'on':''}">${gearText(g)}${on?'':'<small>Base stat vs equipped '+(bonus(g)>=stat(g.s)?'+':'')+(bonus(g)-stat(g.s))+' percentage points</small>'}${btn(g.locked?'Unlock':'Lock',`lockGear(${g.id})`)} ${btn(g.favourite?'★ Favourited':'☆ Favourite',`favouriteGear(${g.id})`,g.favourite?'on':'')} ${btn(on?'Equipped':'Equip',`change(${g.id},0)`,'go',on)} ${btn('Improve roll · 30 scrap',`reroll(${g.id})`,'',g.locked||data.scrap<30)} ${btn(g.rank===5?'Max':'Boost '+cost,`change(${g.id},1)`,'',g.rank===5||data.scrap<cost)} ${protectedGear(g)?'':btn('Scrap +'+(5*(g.q+1)+g.rank*5),`change(${g.id},2)`)}</div>`}).join('')+'</div>':data.gear.length?'<p>No matching gear.</p>':'<p>Defeat your first boss on wave 6 to earn gear.</p>'}`);app.scrollTop=scroll
 }
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 function state(i){
@@ -246,12 +337,13 @@ function start(i,mode='campaign',resume=false){
  app.innerHTML=`<div id=battle><nav><b>${maps[i][2]}</b><span id=stats></span>${btn(G.speed+'×','data.speed=G.speed=([1,2,3,5][([1,2,3,5].indexOf(G.speed)+1)%4]);save();this.textContent=G.speed+"×"'.replaceAll('"',"'"))}${btn(G.auto?'Auto on':'Auto off','toggleAuto(this)')}${btn(G.pilot?'Pilot on':'Pilot off','togglePilot(this)')}${btn('Pause','pauseGame()')}</nav><div id=field><canvas id=play width=1650 height=765></canvas><div id=note></div><div class="deployBanner"><label>RIFTWATCH • ${worlds[G.w][0]}</label><h2>${maps[i][2]}</h2><small>Deploy your defences</small></div></div><footer id=bar></footer></div>`;
  const scale=[.75,1,1.5,2.8][quality()];$('play').width=Math.round(1100*scale);$('play').height=Math.round(510*scale);ctx=$('play').getContext('2d');ctx.setTransform(scale,0,0,scale,0,0);terrain();note(maps[i][2]);$('play').onpointerdown=tap;$('play').onpointermove=drag;controls();draw()
 }
-function checkpoint(){if(!G||G.over||!G.hero)return;const {i,mode,units,hp,cash,wave,time,cd,xp,drops,active,mobs,count,spawn,heal,rallyUsed,rallyUntil,delay,auto,pilot}=G;data.checkpoint={i,mode,state:{units:units.map(({move,...p})=>p),hp,cash,wave,time,cd,xp,drops,active,mobs,count,spawn,heal,rallyUsed,rallyUntil,delay,auto,pilot}};save()}
+function checkpoint(){if(!G||G.over||!G.hero)return;const {i,mode,units,hp,cash,wave,time,cd,xp,drops,active,mobs,count,spawn,heal,rallyUsed,rallyUntil,delay,auto,pilot,pilotUsed}=G;data.checkpoint={i,mode,state:{units:units.map(({move,...p})=>p),hp,cash,wave,time,cd,xp,drops,active,mobs,count,spawn,heal,rallyUsed,rallyUntil,delay,auto,pilot,pilotUsed}};save()}
 function resumeBattle(){const c=data.checkpoint;if(c)start(c.i,c.mode,true)}
 function note(s){if(!$('note'))return;$('note').textContent=s;G.until=G.time+3}
 function togglePilot(el){G.pilot=!G.pilot;G.auto=G.pilot;G.delay=G.pilot?1:4;clearPick();el.textContent=G.pilot?'Pilot on':'Pilot off';diagEvent('pilot',G.pilot)}
 function pilotTick(dt){
  if(!G.pilot||G.paused||G.over)return;
+ G.pilotUsed=true;
  G.pilotClock=(G.pilotClock||0)-dt;if(G.pilotClock>0)return;G.pilotClock=.6;
  if(G.draft||G.selected||G.pick||G.aim){clearPick()}
  const order=[1,2,5,4,3,6,7,8],k=!G.hero?0:order[(G.units.length-1)%order.length];
@@ -456,8 +548,9 @@ function hud(){
  let s='♥ '+G.hp+'   ◈ '+G.cash+'   Wave '+G.wave+(G.mode==='endless'?' / ∞':'/12')+(G.cd>0?'   ☄ '+Math.ceil(G.cd)+'s':'');
  if(G.selected||G.draft||G.pick)s+=' · Planning';
  else if(G.active){
-  const boss=G.mobs.find(m=>m.k===4);s+=' · '+(G.count+G.mobs.length)+' left'+(boss?' · Boss '+Math.ceil(boss.hp/boss.max*100)+'%':'')
+  const boss=G.mobs.find(m=>m.k===4);s+=' · '+(G.count+G.mobs.length)+' left'+(boss?' · Boss '+Math.ceil(boss.hp/boss.max*100)+'%'+(G.mode==='challenge'||G.mode==='endless'?' · '+BOSS_PHASE_NAMES[boss.bossPhase||1]:''):'')
  }else if(G.auto&&G.wave&&!G.over)s+=!G.pilot&&G.wave%6===5?' · Boss ready':G.draft||G.selected||G.pick?' · Held':' · '+Math.ceil(Math.max(0,G.delay||0))+'s';
+ if(G.mode==='campaign'&&!G.pilot&&!goalClaimed(data,G.i)){const goal=optionalGoal(G.i,G);s+=' · '+goal.label+' '+goal.live}
  if($('stats').textContent!==s)$('stats').textContent=s
 }
 function clearPick(){G.pick=null;G.draft=null;G.selected=null;G.aim=false;checkpoint();controls()}
@@ -514,7 +607,7 @@ function tap(e){if(benchBackup&&!e.pilot)return;
   for(let m of G.mobs)if(m.hp>0&&dist(m,source)<91&&(hurt(m,power*.45),m.hp<=0))cascade.push(m)
  }
  if(cascade.length>1){let reward=Math.min(30,cascade.length*2);G.cash+=reward;note('Chain ×'+cascade.length+'  •  +'+reward+' credits')}
- G.cd=26-(perk(9)?4:0)-data.skill[2]*.5;burst(q,radius,'#ffcd65');sound(95,.5);clearPick();return
+ G.cd=26-(perk(9)?4:0)-data.skill[2]*.5;burst(q,radius,'#ffcd65');sound(95,.5);impactFeedback(true);clearPick();return
  }
  if(G.pick>0)return preview(snapDrop(q),G.pick);
  if(G.draft)return preview(snapDrop(q),G.draft.k,G.draft.move);
@@ -604,8 +697,24 @@ function finish(win){
  if(rotation){extra=periodicEarn(rotation,win)}else if(G.mode==='endless'){data.survivalBest=Math.max(data.survivalBest||0,G.wave);extra=0}else if(G.challenge){data.challengeWins??={};extra=win&&!data.challengeWins[G.i]?25:0;if(win)data.challengeWins[G.i]=true}else {
   data.stars[G.i]=Math.max(stars,data.stars[G.i]||0);
   if(win&&stars===3&&!data.perfectRewards?.[G.i]){(data.perfectRewards??={})[G.i]=true;extra+=10}
- }data.scrap+=extra;save();sound(win?950:110,.6);if(win)sound(newlyUnlocked?1568:1245,.45);
- modal.innerHTML=`<div class="resultPanel ${win?'':'defeat'}"><label>${worlds[G.w][0]} • Sector ${G.i+1}</label><h2>${win?(G.i===39?'Frontier secured':'Sector secured'):'Reactor lost'}</h2><div class="resultStars">${'★'.repeat(stars)+'☆'.repeat(3-stars)}</div><p>+${G.xp} XP · +${extra} scrap</p><p>Wave ${G.wave}${G.mode==='endless'?'':'/12'} · ${G.hp}/${maxIntegrity} integrity · ${G.units.length} units deployed</p></div>${newlyUnlocked?`<div class="unlockBanner"><label>New world unlocked</label><h2>${worlds[G.w+1][0]}</h2></div>`:''}${G.drops.map(rewardCard).join('')}<p>${win&&G.mode==='campaign'&&G.i<39?btn('Next sector','start(G.i+1)','go'):''} ${btn('Retry',`start(G.i,'${G.mode||'campaign'}')`)} ${btn('Gear','locker()')} ${btn('Chart','home()')}</p>${volatile?'Session only • storage unavailable':''}`;modal.showModal()
+ }const optionalScrap=claimOptionalGoal(data,G,win,!!benchBackup);extra+=optionalScrap;data.scrap+=extra;save();sound(win?950:110,.6);if(win)sound(newlyUnlocked?1568:1245,.45);
+ modal.innerHTML=`<div class="resultPanel ${win?'':'defeat'}"><label>${worlds[G.w][0]} • Sector ${G.i+1}</label><h2>${win?(G.i===39?'Frontier secured':'Sector secured'):'Reactor lost'}</h2><div class="resultStars">${'★'.repeat(stars)+'☆'.repeat(3-stars)}</div><p>+${G.xp} XP · +${extra} scrap</p>${optionalScrap?'<p class="gold">Optional objective complete · +8 scrap included</p>':''}<p>Wave ${G.wave}${G.mode==='endless'?'':'/12'} · ${G.hp}/${maxIntegrity} integrity · ${G.units.length} units deployed</p></div>${newlyUnlocked?`<div class="unlockBanner"><label>New world unlocked</label><h2>${worlds[G.w+1][0]}</h2></div>`:''}${G.drops.map(rewardCard).join('')}<p>${win&&G.mode==='campaign'&&G.i<39?btn('Next sector','start(G.i+1)','go'):''} ${btn('Retry',`start(G.i,'${G.mode||'campaign'}')`)} ${btn('Gear','locker()')} ${btn('Chart','home()')}</p>${volatile?'Session only • storage unavailable':''}`;modal.showModal()
+}
+const BOSS_PHASE_NAMES=['','Vanguard','Guard','Enraged'];
+function bossPhase(m){
+ if(m.k!==4||m.hp<=0||(G.mode!=='challenge'&&G.mode!=='endless'))return 1;
+ const ratio=m.hp/m.max,target=ratio<=.30?3:ratio<=.65?2:1,current=m.bossPhase||1;
+ if(target>current){
+  m.bossPhase=target;
+  if(target===2){m.pulseAt=G.time+.75;note('Boss Guard · shielding nearby enemies shortly');burst(m,125,'#75caff');sound(420,.17)}
+  else{note('Boss Enraged · moves faster');burst(m,145,'#ff9a55');sound(620,.19)}
+ }
+ if(m.bossPhase===2&&G.time>=m.pulseAt){
+  m.pulseAt=G.time+12;
+  for(const b of G.mobs)if(b!==m&&b.hp>0&&dist(b,m)<140)b.shield=Math.max(b.shield||0,b.max*.20);
+  burst(m,140,'#75caff');
+ }
+ return m.bossPhase===3?1.18:1;
 }
 function step(dt){
  G.time+=dt;
@@ -618,12 +727,12 @@ function step(dt){
  for(let m of G.mobs){
  if(m.hp<=0)continue;
  if(m.poisonUntil>G.time){let dealt=hurt(m,m.poisonDps*dt);if(m.poisonOwner){m.poisonOwner.damage=(m.poisonOwner.damage||0)+dealt;if(m.hp<=0)creditKill(m.poisonOwner)}if(m.hp<=0)continue}
- if(m.regen)m.hp=Math.min(m.max,m.hp+m.max*.012*dt);if(G.mode!=='campaign'&&m.k===4&&G.time>=(m.pulseAt||0)){m.pulseAt=G.time+12;for(const b of G.mobs)if(b!==m&&b.hp>0&&dist(b,m)<140)b.shield=Math.max(b.shield||0,b.max*.2);burst(m,140,'#75caff')}
- m.d+=dt*m.speed*((m.slow-=dt)>0?(1-(m.chill||.5)):1);
+ if(m.regen)m.hp=Math.min(m.max,m.hp+m.max*.012*dt);
+ m.d+=dt*m.speed*bossPhase(m)*((m.slow-=dt)>0?(1-(m.chill||.5)):1);
  m.segment??=0;
  while(m.segment<G.road.length&&m.d>=G.road[m.segment].end)m.segment++;
  let a=G.road[m.segment];
- if(!a){m.leak=true;G.hp-=m.k===4?20:m.k===2?3:1;continue}
+ if(!a){m.leak=true;impactFeedback();G.hp-=m.k===4?20:m.k===2?3:1;continue}
  m.x=a.x+a.dx*(m.d-a.start);m.y=a.y+a.dy*(m.d-a.start);m.angle=Math.atan2(a.dy,a.dx);
  if(heal&&m.k===3)for(let b of G.mobs)if(b.hp>0&&dist(m,b)<115)b.hp=Math.min(b.max,b.hp+b.max*.045)
  }
@@ -810,8 +919,26 @@ function scenery(){
   ctx.globalAlpha=1
  }
 }
+const impactReduced=typeof matchMedia==='function'?matchMedia('(prefers-reduced-motion: reduce)'):null;
+let lastHaptic=-Infinity;
+function impactFeedback(strong=false){
+ if(!G||G.paused||G.over||data.lowFX||impactReduced?.matches||benchBackup)return;
+ const now=performance.now();
+ if(data.screenShake===1||data.screenShake===2)G.impactUntil=now+160;
+ if(data.haptics!==true||now-lastHaptic<180)return;
+ lastHaptic=now;
+ try{
+  if(typeof RiftAndroid!=='undefined'&&typeof RiftAndroid.impact==='function')RiftAndroid.impact(strong);
+  else if(typeof navigator!=='undefined')navigator.vibrate?.(strong?25:12)
+ }catch(_){}
+}
 function draw(){
- ctx.drawImage(bg,0,0,1100,510);scenery();
+ const now=performance.now(), shake=G.impactUntil>now&&!G.paused&&!G.over&&!G.draft&&!data.lowFX&&!impactReduced?.matches&&(data.screenShake===1||data.screenShake===2);
+ if(shake){
+  const gain=Math.min(1,(G.impactUntil-now)/160)*(data.screenShake===2?5:2.5);
+  ctx.save();ctx.translate(Math.sin(now*.11)*gain,Math.cos(now*.14)*gain);
+ }
+ if(shake)ctx.drawImage(bg,-5,-5,1110,520);else ctx.drawImage(bg,0,0,1100,510);scenery();
  if(data.colourAid===true){ctx.save();ctx.setLineDash([15,10]);line(maps[G.i][0],'#07121b',6);line(maps[G.i][0],'#fff7cf',3);ctx.restore()}
  if(!data.lowFX)for(let i=1;i<=[0,32,64,120][quality()];i++){
  let x=(i*737+G.time*8)%1100,y=510-(i*397+G.time*(13+i%11))%510;
@@ -841,10 +968,10 @@ function draw(){
  if(f.size){if(data.lowFX&&f.size<100)continue;let r=f.size*(1-f.t/f.life);oval(f.x,f.y,r,r,f.color+'45',f.color,4);glow(f.x,f.y,Math.max(1,r*1.45),f.color+'af');
  if(!data.lowFX)for(let j=0;j<[0,8,14,24][quality()];j++){let a=j*6.283/[1,8,14,24][quality()]+f.x,d=r*(1.1+.4*Math.sin(j));box(f.x+d*Math.cos(a),f.y+d*Math.sin(a),4,3,'#fff5c8')}}
  else{if(quality()>=2){line([[f.x,f.y],[f.u,f.v]],f.color+'33',16);glow(f.x,f.y,22,f.color+'77');glow(f.u,f.v,18,f.color+'55')}line([[f.x,f.y],[f.u,f.v]],f.color,6);line([[f.x,f.y],[f.u,f.v]],'white',2)}
- }ctx.globalAlpha=1;hud()
+ }ctx.globalAlpha=1;if(shake)ctx.restore();hud()
 }
 
-const diag={version:'0.1.6',started:new Date().toISOString(),frames:[],events:[],errors:[],counts:{},benchmark:null};
+const diag={version:'0.1.7',started:new Date().toISOString(),frames:[],events:[],errors:[],counts:{},benchmark:null};
 function diagEvent(type,detail){diag.counts[type]=(diag.counts[type]||0)+1;if(diag.events.length>=80)diag.events.shift();diag.events.push({type,detail,t:Math.round(performance.now())})}
 function diagError(e){if(diag.errors.length<30)diag.errors.push(String(e).slice(0,500))}
 if(typeof window.addEventListener==='function'){window.addEventListener('error',e=>diagError(e.message));window.addEventListener('unhandledrejection',e=>diagError(e.reason));}
@@ -881,7 +1008,7 @@ function frame(now){
  while(dt>0&&!G.over){const slice=Math.min(dt,1/60);step(slice);dt-=slice}
  if(!data.fpsLimit||now-lastDraw>=1000/data.fpsLimit-1){draw();lastDraw=now}
  }
- last=now;requestAnimationFrame(frame)
+ scoreTick();last=now;requestAnimationFrame(frame)
 }
 save();home();showIntro();requestAnimationFrame(frame)
 </script></html>
