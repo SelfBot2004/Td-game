@@ -27,4 +27,6 @@ jobs:
           node test-progression.js
           node test-fusion.js
           node test-objectives.js
+          node test-tactics.js
+          node test-mastery.js
           node test-endurance.js

@@ -140,7 +140,27 @@ function scoreTick(){
  scoreNext=at+beat;
 }
 function screen(html){
- G=null;modal.close();app.innerHTML=`<main class=menuShell><header><div><label>Frontier defence</label><h1>RIFT<span style="color:#83f6ce">WATCH</span></h1></div><div class=row>${btn('Home','home()')}${btn('Commander '+level()+(points()?' • +'+points():''),'locker()')}${btn(data.sound?'Sound on':'Muted','data.sound=!data.sound;save();this.textContent=data.sound?"Sound on":"Muted"'.replaceAll('"',"'"))}</div></header>${volatile?'<p>Storage unavailable • Progress lasts this session only</p>':''}${html}</main>`;app.scrollTop=0
+ campaignQueue=null;G=null;modal.close();app.innerHTML=`<main class=menuShell><header><div><label>Frontier defence</label><h1>RIFT<span style="color:#83f6ce">WATCH</span></h1></div><div class=row>${btn('Home','home()')}${btn('Commander '+level()+(points()?' • +'+points():''),'locker()')}${btn(data.sound?'Sound on':'Muted','data.sound=!data.sound;save();this.textContent=data.sound?"Sound on":"Muted"'.replaceAll('"',"'"))}</div></header>${volatile?'<p>Storage unavailable • Progress lasts this session only</p>':''}${html}</main>`;app.scrollTop=0
+}
+let campaignQueue=null;
+function campaignAutoEquip(){
+ for(let slot=0;slot<slots.length;slot++){
+  let best=equipped(slot);
+  for(const g of data.gear)if(g.s===slot&&(!best||bonus(g)>bonus(best)))best=g;
+  if(best)data.wear[slot]=best.id;
+ }
+}
+function beginCampaignPilot(i){
+ if(!Number.isInteger(i)||!maps[i]||!unlocked(i)||benchBackup)return;
+ campaignAutoEquip();save();start(i,'campaign',false,true)
+}
+function stopCampaignPilot(){campaignQueue=null;if(G)G.campaignPilot=false;const n=$('pilotNext');if(n)n.textContent='Campaign Autopilot stopped';}
+function campaignPilotTick(now){
+ const q=campaignQueue;if(!q)return;
+ if(G!==q.owner||!G.campaignPilot){campaignQueue=null;return}
+ if(document.hidden){q.notBefore=null;return}
+ if(q.notBefore===null){q.notBefore=now+7000;return}
+ if(now>=q.notBefore)beginCampaignPilot(q.next);
 }
 function campaignAction(){
  let i=maps.findIndex((_,j)=>!data.stars[j]);
@@ -174,7 +194,7 @@ function claimOptionalGoal(d,g,win,benchmark=false){
  const spec=optionalGoal(g.i,g);if(!spec.met)return 0;
  (d.optionalGoals??={})[g.i]=true;return spec.bonus
 }
-function mission(i){if(!unlocked(i))return;let w=i>>2;const goal=optionalGoal(i);screen(`<div class="menuNav"><div><label>${worlds[w][0]} / sector ${i+1}</label><h2>${maps[i][2]}</h2></div>${btn('‹ Levels','sector('+w+')')}</div><div class="missionPanel">${routePreview(i,worlds[w][1])}<div><label>Mission briefing</label><p>Defend 12 waves. Boss encounters on waves 6 and 12.</p><p><b>Optional · ${goal.label}</b><br>${goal.target} · ${goalClaimed(data,i)?'Reward collected':'+8 scrap once (manual campaign)'}</p><p class="gold">${'★'.repeat(data.stars[i]||0)+'☆'.repeat(3-(data.stars[i]||0))}</p><small>Best wave: ${data.records?.[i]?.bestWave||0} · Best integrity: ${data.records?.[i]?.bestHP||0}/20</small><div class="missionActions">${btn('Deploy','start('+i+')','go')}${btn('Autopilot deploy','start('+i+');G.pilot=true;G.auto=true;G.delay=1')}${btn('Hardcore','start('+i+',\'challenge\')')}</div></div></div>`)}
+function mission(i){if(!unlocked(i))return;let w=i>>2;const goal=optionalGoal(i);screen(`<div class="menuNav"><div><label>${worlds[w][0]} / sector ${i+1}</label><h2>${maps[i][2]}</h2></div>${btn('‹ Levels','sector('+w+')')}</div><div class="missionPanel">${routePreview(i,worlds[w][1])}<div><label>Mission briefing</label><p>Defend 12 waves. Boss encounters on waves 6 and 12.</p><p><b>Optional · ${goal.label}</b><br>${goal.target} · ${goalClaimed(data,i)?'Reward collected':'+8 scrap once (manual campaign)'}</p><p class="gold">${'★'.repeat(data.stars[i]||0)+'☆'.repeat(3-(data.stars[i]||0))}</p><small>Best wave: ${data.records?.[i]?.bestWave||0} · Best integrity: ${data.records?.[i]?.bestHP||0}/20</small><div class="missionActions">${btn('Deploy','start('+i+')','go')}${btn('Autopilot deploy','start('+i+');G.pilot=true;G.auto=true;G.delay=1')}${btn('Autopilot campaign','beginCampaignPilot('+i+')')}${btn('Hardcore','start('+i+',\'challenge\')')}</div></div></div>`)}
 function periodicPeriod(kind,now=new Date()){
  const day=Math.floor(Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())/86400000);
  return kind==='daily'?day:day-((day+3)%7+7)%7;
@@ -308,12 +328,21 @@ function filterGear(){
 function lockGear(id){
  let g=data.gear.find(g=>g.id===id);if(g){g.locked=!g.locked;save();locker(true)}
 }
+const COMMANDERS=Object.freeze({
+ marshal:{title:'Marshal',unlock:1,damage:1,range:1,duration:8,rate:1.5,brief:'Standard rifle · Rally: 8s at +50% squad fire rate'},
+ surveyor:{title:'Surveyor',unlock:8,damage:.9,range:1.15,duration:12,rate:1.33,brief:'Rifle: +15% range, −10% damage · Rally: 12s at +33%'},
+ vanguard:{title:'Vanguard',unlock:12,damage:1.2,range:.9,duration:6,rate:1.75,brief:'Rifle: +20% damage, −10% range · Rally: 6s at +75%'}
+});
+function commanderId(id){return typeof id==='string'&&Object.hasOwn(COMMANDERS,id)&&level()>=COMMANDERS[id].unlock?id:'marshal'}
+function battleCommander(){return COMMANDERS[commanderId(G?.commander)]}
+function selectCommander(id){if(commanderId(id)!==id)return;data.commander=id;save();locker(true)}
+function commanderPanel(){return `<h3>Commander specialisation</h3><small>Equip for the next deployment. All variants use your existing gear. Rally unlocks at level 5 and works once per wave.</small><div class="grid">${Object.entries(COMMANDERS).map(([id,c])=>{const equipped=commanderId(data.commander)===id,locked=level()<c.unlock;return btn(c.title+(locked?' · Lv '+c.unlock:equipped?' · Equipped':'')+'<small>'+c.brief+'</small>',`selectCommander('${id}')`,equipped?'on':'',equipped||locked)}).join('')}</div>`}
 function locker(keep=false){
  let scroll=keep?app.scrollTop:0;
  screen(`<label>Commander • Level ${level()}</label><h2>${data.xp} XP ${level()<50?'/ '+45*level()**2:'· MAX'} · ${points()} skill points</h2>
  <small>Level 5 unlocks Rally: +50% squad fire rate for 8 seconds, once per wave. Every level adds 3% rifle damage. All gear and training travel with you.</small>
  <div class=grid>${['Rifle damage +5%','Squad range +1%','Strike cooldown −0.5s'].map((n,i)=>btn(n+' • '+data.skill[i]+'/20',`if(points()>0){data.skill[${i}]++;save();locker()}`,'',!points()||data.skill[i]>=20)).join('')}</div>
- ${campaignAction()}${btn('Auto equip best stats','autoEquip()')}${btn('Reset training','resetTraining()')}<h2>Armoury · ${data.scrap} scrap</h2><small>Collection ${Object.keys(data.collection||{}).length}/40 planet rarities · Legendary guarantee within ${20-(data.lootPity||0)} drops · ${setBonus()>1?'Matching planet set: +10% squad damage':'Equip three items from one planet for +10% squad damage'}</small>${btn('Scrap unlocked standard spares','scrapCommon()')}<small>Equip one item per slot. Scrap spare gear to fund upgrades. Fire rate stacks. Each signature perk applies once.</small>
+ ${commanderPanel()}${campaignAction()}${btn('Auto equip best stats','autoEquip()')}${btn('Reset training','resetTraining()')}<h2>Armoury · ${data.scrap} scrap</h2><small>Collection ${Object.keys(data.collection||{}).length}/40 planet rarities · Legendary guarantee within ${20-(data.lootPity||0)} drops · ${setBonus()>1?'Matching planet set: +10% squad damage':'Equip three items from one planet for +10% squad damage'}</small>${btn('Scrap unlocked standard spares','scrapCommon()')}<small>Equip one item per slot. Scrap spare gear to fund upgrades. Fire rate stacks. Each signature perk applies once.</small>
  ${fusionPanel()}<h3>Equipment loadouts</h3><div class=row>${loadoutNames.map((n,i)=>'<div class="card"><b>'+n+'</b>'+btn('Save current','storeLoadout('+i+')')+btn('Equip saved','restoreLoadout('+i+')','go',!Array.isArray(data.loadouts)||!Array.isArray(data.loadouts[i]))+'</div>').join('')}</div><p role="status">${loadoutStatus}</p>
  <div class=row>${btn('Favourites','favouritesOnly=!favouritesOnly;locker()',favouritesOnly?'on':'')}${['Stat','Rarity','Favourite'].map((n,i)=>btn('Sort: '+n,'gearSort='+i+';locker()',gearSort===i?'on':'')).join('')}</div>
  <div class=row>${['All',...slots].map((s,i)=>btn(s,'slotFilter='+(i-1)+';locker()',slotFilter===i-1?'on':'')).join('')}${btn('Locked only','lockedOnly=!lockedOnly;locker()',lockedOnly?'on':'')}</div>
@@ -329,18 +358,20 @@ function state(i){
  }
  return {i,w:i>>2,road,length,units:[],draft:null,hero:null,selected:null,hp:20,cash:340+(perk(5)?75:0),wave:0,active:false,mobs:[],fx:[],drops:[],time:0,cd:0,speed:data.speed||1,auto:false,delay:0,xp:0,paused:false,aim:false,over:false,haste:1+.05*slots.filter((_,s)=>equipped(s)?.q===3).length}
 }
-function start(i,mode='campaign',resume=false){
+function start(i,mode='campaign',resume=false,campaignAuto=false){
  const rotation=periodicSpec(mode);
  if(!Number.isInteger(i)||i<0||i>=maps.length||(rotation?rotation.map!==i:!unlocked(i)&&!benchBackup))return;
- waveRestart=null;
- modal.close();app.scrollTop=0;G=state(i);G.mode=mode;G.maxWave=mode==='endless'?Infinity:12;G.challenge=mode==='challenge';if(G.challenge)G.hp=10;if(rotation)G.hp=rotation.integrity;if(resume){const c=data.checkpoint;if(c&&c.i===i&&c.mode===mode){Object.assign(G,c.state);G.hero=G.units.find(p=>p.k===0)||null;G.selected=null;G.draft=null;G.pick=null;G.aim=false;G.paused=false}}sound(480);
+ campaignQueue=null;waveRestart=null;
+ modal.close();app.scrollTop=0;G=state(i);G.commander=benchBackup?'marshal':commanderId(data.commander);G.mode=mode;
+ if(campaignAuto&&mode==='campaign'&&!benchBackup){G.campaignPilot=true;G.pilot=true;G.auto=true;G.delay=.8}
+ G.maxWave=mode==='endless'?Infinity:12;G.challenge=mode==='challenge';if(G.challenge)G.hp=10;if(rotation)G.hp=rotation.integrity;if(resume){const c=data.checkpoint;if(c&&c.i===i&&c.mode===mode){Object.assign(G,c.state);G.commander=commanderId(c.state.commander);G.hero=G.units.find(p=>p.k===0)||null;G.selected=null;G.draft=null;G.pick=null;G.aim=false;G.paused=false}}sound(480);
  app.innerHTML=`<div id=battle><nav><b>${maps[i][2]}</b><span id=stats></span>${btn(G.speed+'×','data.speed=G.speed=([1,2,3,5][([1,2,3,5].indexOf(G.speed)+1)%4]);save();this.textContent=G.speed+"×"'.replaceAll('"',"'"))}${btn(G.auto?'Auto on':'Auto off','toggleAuto(this)')}${btn(G.pilot?'Pilot on':'Pilot off','togglePilot(this)')}${btn('Pause','pauseGame()')}</nav><div id=field><canvas id=play width=1650 height=765></canvas><div id=note></div><div class="deployBanner"><label>RIFTWATCH • ${worlds[G.w][0]}</label><h2>${maps[i][2]}</h2><small>Deploy your defences</small></div></div><footer id=bar></footer></div>`;
  const scale=[.75,1,1.5,2.8][quality()];$('play').width=Math.round(1100*scale);$('play').height=Math.round(510*scale);ctx=$('play').getContext('2d');ctx.setTransform(scale,0,0,scale,0,0);terrain();note(maps[i][2]);$('play').onpointerdown=tap;$('play').onpointermove=drag;controls();draw()
 }
-function checkpoint(){if(!G||G.over||!G.hero)return;const {i,mode,units,hp,cash,wave,time,cd,xp,drops,active,mobs,count,spawn,heal,rallyUsed,rallyUntil,delay,auto,pilot,pilotUsed}=G;data.checkpoint={i,mode,state:{units:units.map(({move,...p})=>p),hp,cash,wave,time,cd,xp,drops,active,mobs,count,spawn,heal,rallyUsed,rallyUntil,delay,auto,pilot,pilotUsed}};save()}
+function checkpoint(){if(!G||G.over||!G.hero)return;const {i,mode,units,hp,cash,wave,time,cd,xp,drops,active,mobs,count,spawn,heal,rallyUsed,rallyUntil,delay,auto,pilot,pilotUsed,commander,campaignPilot}=G;data.checkpoint={i,mode,state:{units:units.map(({move,...p})=>p),hp,cash,wave,time,cd,xp,drops,active,mobs,count,spawn,heal,rallyUsed,rallyUntil,delay,auto,pilot,pilotUsed,commander,campaignPilot}};save()}
 function resumeBattle(){const c=data.checkpoint;if(c)start(c.i,c.mode,true)}
 function note(s){if(!$('note'))return;$('note').textContent=s;G.until=G.time+3}
-function togglePilot(el){G.pilot=!G.pilot;G.auto=G.pilot;G.delay=G.pilot?1:4;clearPick();el.textContent=G.pilot?'Pilot on':'Pilot off';diagEvent('pilot',G.pilot)}
+function togglePilot(el){G.pilot=!G.pilot;if(!G.pilot)stopCampaignPilot();G.auto=G.pilot;G.delay=G.pilot?1:4;clearPick();el.textContent=G.pilot?'Pilot on':'Pilot off';diagEvent('pilot',G.pilot)}
 function pilotTick(dt){
  if(!G.pilot||G.paused||G.over)return;
  G.pilotUsed=true;
@@ -366,7 +397,7 @@ function autoAdvance(dt){
  if(dt<wait)return dt;
  launch();return G.active?Math.max(0,dt-wait):dt
 }
-function rally(){if(!G||!G.active||G.paused||G.over||level()<5||G.rallyUsed===G.wave)return;G.rallyUsed=G.wave;G.rallyUntil=G.time+8;note('Rally • squad fire rate boosted');sound(880);controls()}
+function rally(){if(!G||!G.active||G.paused||G.over||level()<5||G.rallyUsed===G.wave)return;G.rallyUsed=G.wave;const spec=battleCommander();G.rallyUntil=G.time+spec.duration;note(spec.title+' rally • +'+Math.round((spec.rate-1)*100)+'% fire rate');sound(880);controls()}
 function pauseGame(){
  if(!G||G.over||G.paused)return;checkpoint();G.paused=true;
  modal.innerHTML=`<h2>${maps[G.i][2]}</h2><p>Gun selection and upgrades freeze combat. Choose two paths, one up to tier 4 and the other up to tier 2. Each special path tier adds 4.5% base range. Auto waits four seconds between waves and stops before bosses. Selecting a unit or building holds the countdown.</p><p>${btn(data.sound?'Mute':'Enable sound','data.sound=!data.sound;save();refreshPause()')} ${btn(data.lowFX?'Full effects':'Reduced effects','data.lowFX=!data.lowFX;save();refreshPause()')} ${btn(data.damageNumbers?'Hide damage':'Show damage','data.damageNumbers=!data.damageNumbers;save();refreshPause()')}</p>${btn('Diagnostics','diagnostics()')} ${btn('Resume','G.paused=false;modal.close()','go')} ${btn('Restart wave','restartWave()','',!canRestartWave())} ${btn('Restart sector',`start(G.i,'${G.mode||'campaign'}')`)} ${btn('Leave','sector(G.w)')}`;modal.showModal()
@@ -387,7 +418,7 @@ const power=[1,1.45,2,2.85,4],rate=[1,1.3,1.65,2.15,2.85];
 const ranks=p=>p.ranks||[0,0,0];
 function synergy(p){return (1+Math.max(0,...G.units.filter(q=>q!==p&&q.k===8&&dist(q,p)<range(q)).map(q=>.12+.03*ranks(q)[2]+(G.w===6?.05:0))))*baseSynergy(p)}
 function baseSynergy(p){return G.units.some(q=>q!==p&&q.k===2&&p.k===5&&dist(q,p)<150)?1.08:G.units.some(q=>q!==p&&q.k===4&&p.k===3&&dist(q,p)<150)?1.08:1}
-function range(p){return (G.w===3?.92:1)*guns[p.k][2]*(1+.045*ranks(p)[2]+data.skill[1]*.01+(p.k?0:stat(1)/100))}
+function range(p){return (G.w===3?.92:1)*guns[p.k][2]*(1+.045*ranks(p)[2]+data.skill[1]*.01+(p.k?0:stat(1)/100))*(p.k?1:battleCommander().range)}
 function cost(p,j=0){return Math.round(guns[p.k][1]*[.44,.68,1.1,1.75][ranks(p)[j]]*[1,.86,.77][j])}
 function rule(p,j){
  const r=ranks(p);
@@ -493,9 +524,55 @@ function help(step=0,answer=-1){
  const [name,question,choices,correct,tip]=trainingSteps[step],done=answer===correct;
  screen('<div class="menuNav"><div><label>Lesson '+(step+1)+' of '+trainingSteps.length+'</label><h2>Field training · '+name+'</h2></div>'+btn('‹ Title','home()')+'</div><div class="card"><h3>'+question+'</h3><div class="grid">'+choices.map((label,i)=>btn(label,'help('+step+','+i+')',answer===i?'on':'')).join('')+'</div>'+(answer<0?'':'<p role="status">'+(done?'Correct. ':'Try again. ')+tip+'</p>')+'</div><div class="row">'+(step?btn('‹ Previous','help('+(step-1)+')'):'')+(done&&step+1<trainingSteps.length?btn('Next lesson','help('+(step+1)+')','go'):'')+btn('Deploy to sector 1','start(0)',done&&step+1===trainingSteps.length?'go':'')+'</div>')
 }
-function mastery(){screen(`<h2>Weapon mastery</h2><div class=grid>${guns.map(([n],k)=>{const kills=data.mastery?.[k]||0;return `<div class=card><b>${n}</b><p>${kills} confirmed kills</p><small>Mastery ${Math.min(10,Math.floor(kills/100))}/10 · +${Math.min(10,Math.floor(kills/100))}% damage</small></div>`}).join('')}</div>${btn('Back','home()')}`)}
+const weaponMilestones=[
+ {kills:100,scrap:15,finish:'Copper',trim:'#cd9765'},
+ {kills:300,scrap:30,finish:'Glacier',trim:'#82e1ff'},
+ {kills:750,scrap:60,finish:'Nova',trim:'#ffd253'}
+];
+function masteryClaimed(k,i){return data.masteryClaims?.[k+':'+i]===true}
+function claimWeaponMastery(k,i){
+ const m=weaponMilestones[i];
+ if(!Number.isInteger(k)||k<0||k>=guns.length||!Number.isInteger(i)||!m||
+    (G&&!G.over)||benchBackup||(data.mastery?.[k]||0)<m.kills||masteryClaimed(k,i))return false;
+ (data.masteryClaims??={})[k+':'+i]=true;
+ data.scrap+=m.scrap;save();mastery();return true;
+}
+function weaponMasteryTrim(k){
+ const i=data.weaponTrim?.[k];
+ return Number.isInteger(i)&&weaponMilestones[i]&&masteryClaimed(k,i)?weaponMilestones[i].trim:null;
+}
+function chooseWeaponTrim(k,i){
+ if(!Number.isInteger(k)||k<0||k>=guns.length||(G&&!G.over)||benchBackup||
+    (i!==-1&&(!Number.isInteger(i)||!weaponMilestones[i]||!masteryClaimed(k,i))))return false;
+ (data.weaponTrim??={})[k]=i;save();mastery();return true;
+}
+function mastery(){screen(`<h2>Weapon mastery</h2><p>Claim scrap and cosmetic trims for each weapon. Trims are visual only; kill-based damage bonuses apply automatically.</p><div class=grid>${guns.map(([n],k)=>{
+ const kills=data.mastery?.[k]||0,rank=Math.min(10,Math.floor(kills/100));
+ return `<div class=card><b>${n}</b><p>${kills} confirmed kills</p><small>Mastery ${rank}/10 · +${rank}% damage</small>
+ <div>${btn('Standard trim',`chooseWeaponTrim(${k},-1)`,weaponMasteryTrim(k)?'':'on')}</div>
+ ${weaponMilestones.map((m,i)=>{
+  const claimed=masteryClaimed(k,i);
+  return '<div><small>'+m.kills+' kills · '+m.scrap+' scrap · '+m.finish+'</small>'+
+   (claimed?btn(data.weaponTrim?.[k]===i?'Equipped':'Equip '+m.finish,`chooseWeaponTrim(${k},${i})`,data.weaponTrim?.[k]===i?'on':'') :
+   btn(kills>=m.kills?'Claim rewards':'Locked',`claimWeaponMastery(${k},${i})`,'go',kills<m.kills))+'</div>';
+ }).join('')}</div>`;
+}).join('')}</div>${btn('Back','modes()')}`)}
 function creditKill(p){p.kills=(p.kills||0)+1;data.mastery??={};data.mastery[p.k]=(data.mastery[p.k]||0)+1}
-function bestiary(){screen(`<h2>Enemy field guide</h2><div class=grid>${[['Patrol','Standard enemy','Any weapon'],['Runner','High movement speed','Cryo'],['Armour','Resists direct damage above half health','Rail'],['Medic','Heals nearby enemies','Arc or Siege'],['Boss','High health; drops equipment','Rail and Cryo'],['Shielded','Absorbs damage before health','Rapid fire'],['Regenerator','Recovers health over time','Concentrated damage'],['Splitter','Releases two runners when destroyed','Cryo and area damage']].map(([n,d,c])=>`<div class=card><b>${n}</b><p>${d}</p><small>Counter: ${c}</small></div>`).join('')}</div>${btn('Back','home()')}`)}
+const fieldEntries=[
+ ['Patrol','#a6c5d4','M5 8h14v9H5z M8 8V5h8v3','Steady enemy with no special resistance.','Vulcan or Arc'],
+ ['Runner','#83f6ce','M3 6l7 6-7 6m8-12 7 6-7 6','Fastest standard enemy. Hardcore Frost damage is 20% stronger.','Cryo'],
+ ['Armour tank','#ffca62','M3 17h18v3H3z M5 17v-7h15v7 M8 10V6h6v4m0-2h7','Outside Hardcore, takes 34% less direct damage over half health by default. Rail ignores that armour. In Hardcore it resists Kinetic, Fire, Arc, Blast and Frost.','Rail (+25%) or Venom (+15%) in Hardcore'],
+ ['Medic','#d8a2ef','M9 3h6v6h6v6h-6v6H9v-6H3V9h6z','Heals nearby enemies. In Hardcore, Fire does 20% more damage and Toxin 15% less.','Inferno in Hardcore; Arc or Siege for groups'],
+ ['Boss','#ff8179','M3 8l5 5 4-8 4 8 5-5-2 12H5z','Drops gear and costs 20 integrity if it leaks. In Hardcore and Endless, Guard shields allies at 65%; Enraged moves 18% faster at 30%. In Hardcore, Pierce does 12% more; Blast and Toxin do less.','Rail and Cryo'],
+ ['Shielded','#76daf4','M12 3l8 3v7c0 4-5 7-8 9-3-2-8-5-8-9V6z','Some enemies start with a shield worth 35% of base health. It absorbs damage first.','Sustained fire'],
+ ['Regenerator','#9fea81','M19 9A8 8 0 1 0 20 15m0-11v6h-6','Recovers health in eligible modes.','Concentrated fire'],
+ ['Splitter','#ffc19c','M4 12h5m0 0 9-7m-9 7 9 7m-2-14h3v3m-3 11h3v-3','Splits into two runners on defeat in eligible modes.','Cryo and area damage']
+];
+function bestiary(tab=0){
+ const head='<div class="menuNav"><div><label>Frontier intelligence</label><h2>Field encyclopaedia</h2></div>'+btn('‹ Title','home()')+'</div><div class="row">'+btn('Enemies','bestiary(0)',tab?'':'on')+btn('Weapons','bestiary(1)',tab?'on':'')+btn('Training','help()')+'</div>';
+ const cards=tab?guns.map(([n,c,r,d,t,k],i)=>'<div class="card"><span class="gunIcon icon'+i+'"></span><b>'+n+'</b><small>'+k+' · '+GUN_DAMAGE_CHANNEL[i]+' · '+(c?'◈ '+c:'Starting unit')+'</small><p>'+d+' damage · '+r+' range · '+t+' s between shots</p><small>Base values before upgrades, gear, roles or world modifiers.</small></div>'):fieldEntries.map(([n,h,icon,desc,c])=>'<div class="card"><svg aria-hidden="true" width="46" height="46" viewBox="0 0 24 24"><path d="'+icon+'" fill="none" stroke="'+h+'" stroke-width="1.6" stroke-linejoin="round"/></svg><b>'+n+'</b><p>'+desc+'</p><small>Counter: '+c+'</small></div>');
+ screen(head+'<div class="grid">'+cards.join('')+'</div>')
+}
 function wavePreview(){const v=G.wave+1,counts=[0,0,0,0,0];for(let n=countWave(v);n>0;n--)counts[enemyType(v,n)]++;note(counts.map((n,k)=>n?n+' '+['patrol','runner','armour','medic','boss'][k]:'').filter(Boolean).join(' · '))}
 function intel(w){
  if(w%6===0)return 'Boss • Rail + Cryo';
@@ -554,6 +631,30 @@ function hud(){
  if($('stats').textContent!==s)$('stats').textContent=s
 }
 function clearPick(){G.pick=null;G.draft=null;G.selected=null;G.aim=false;checkpoint();controls()}
+// Presentation-only state is not included in checkpoints or saves.
+const battleFeel=new WeakMap();
+function feelNow(){
+ let f=battleFeel.get(G);
+ if(!f){f={build:new WeakMap(),credits:0,creditsAt:-Infinity,streak:0,lastKill:-Infinity,streakTier:0,streakAt:-Infinity,wave:G.wave};battleFeel.set(G,f)}
+ return f
+}
+function feelKill(credits){
+ if(benchBackup)return;
+ const f=feelNow(),now=performance.now();
+ f.credits=(now-f.creditsAt<=900?f.credits:0)+credits;f.creditsAt=now;
+ if(f.wave!==G.wave||now-f.lastKill>1750){f.wave=G.wave;f.streak=0;f.streakTier=0}
+ f.lastKill=now;f.streak++;
+ if(f.streak%5===0){f.streakTier=f.streak;f.streakAt=now}
+}
+function drawFeel(f,now){
+ if(!f)return;
+ const credit=now-f.creditsAt<900,streak=now-f.streakAt<1100;
+ if(!credit&&!streak)return;
+ ctx.save();ctx.textAlign='right';ctx.font='bold 20px system-ui';
+ if(credit){box(879,13,205,26,'#071721');ctx.fillStyle='#fff3b1';ctx.fillText('+'+f.credits+' credits',1074,33)}
+ if(streak){box(879,43,205,27,'#071721');ctx.fillStyle='#a5ffe3';ctx.fillText('STREAK ×'+f.streakTier,1074,63)}
+ ctx.restore()
+}
 function build(k){
  diagEvent('buildAttempt',k);
  const d=G.draft;
@@ -563,7 +664,7 @@ function build(k){
   Object.assign(d.move,{x:d.x,y:d.y})
  }else{
   if((!G.hero)!==(k===0)||G.cash<guns[k][1])return;
-  G.cash-=guns[k][1];d.spent=guns[k][1];d.ranks=[0,0,0];G.units.push(d);if(!k)G.hero=d
+  G.cash-=guns[k][1];d.spent=guns[k][1];d.ranks=[0,0,0];G.units.push(d);if(!benchBackup)feelNow().build.set(d,performance.now());if(!k)G.hero=d
  }
  sound(740);clearPick()
 }
@@ -601,10 +702,10 @@ function tap(e){if(benchBackup&&!e.pilot)return;
  if(!G.active||G.cd>0){clearPick();return}
  let radius=137+(perk(4)?40:0);// A lethal strike propagates through close groups, once per target.
  let cascade=[],power=260*(1+stat(2)/100)*(1+G.w*.2);
- for(let m of G.mobs)if(m.hp>0&&dist(m,q)<radius&&(hurt(m,power),m.hp<=0))cascade.push(m);
+ for(let m of G.mobs)if(m.hp>0&&dist(m,q)<radius&&(hurt(m,power,'blast'),m.hp<=0))cascade.push(m);
  for(let source of cascade){
   burst(source,91,'#ffbb3a');
-  for(let m of G.mobs)if(m.hp>0&&dist(m,source)<91&&(hurt(m,power*.45),m.hp<=0))cascade.push(m)
+  for(let m of G.mobs)if(m.hp>0&&dist(m,source)<91&&(hurt(m,power*.45,'blast'),m.hp<=0))cascade.push(m)
  }
  if(cascade.length>1){let reward=Math.min(30,cascade.length*2);G.cash+=reward;note('Chain ×'+cascade.length+'  •  +'+reward+' credits')}
  G.cd=26-(perk(9)?4:0)-data.skill[2]*.5;burst(q,radius,'#ffcd65');sound(95,.5);impactFeedback(true);clearPick();return
@@ -651,18 +752,29 @@ function spawn(){
  G.spawn=Math.max(.12,.8-v*.029)*(formation(G.i,v)===4?.64:1)
 }
 function burst(q,size,color){if(data.lowFX&&size<100)return;G.fx.push({x:q.x,y:q.y,size,color,t:.38,life:.38})}
-function hurt(m,amount){const shield=Math.min(m.shield||0,amount);if(shield)m.shield-=shield;const dealt=Math.min(Math.max(0,m.hp),amount-shield);m.hp-=amount-shield;return dealt}
+const GUN_DAMAGE_CHANNEL=['kinetic','kinetic','arc','blast','frost','pierce','fire','toxin','arc'];
+const HARDCORE_RESISTANCE={1:{frost:1.20},2:{kinetic:.68,arc:.88,blast:.90,frost:.90,fire:.82,pierce:1.25,toxin:1.15},3:{fire:1.20,toxin:.85},4:{blast:.90,toxin:.88,pierce:1.12}};
+function damageFactor(m,channel){
+ if(G.mode!=='challenge'||!channel)return 1;
+ const f=HARDCORE_RESISTANCE[m.k]?.[channel]??1;
+ return m.k===2&&f<1&&perk(8)?(1+f)*.5:f;
+}
+function hurt(m,amount,channel){
+ amount*=damageFactor(m,channel);
+ const shield=Math.min(m.shield||0,amount);if(shield)m.shield-=shield;
+ const dealt=Math.min(Math.max(0,m.hp),amount-shield);m.hp-=amount-shield;return dealt;
+}
 function shoot(p,m){
  let k=p.k,[heavy,fast,utility]=ranks(p),dmg=guns[k][3]*power[heavy]*setBonus()*synergy(p)*(1+Math.min(10,Math.floor((data.mastery?.[k]||0)/100))*.01);
  if(G.w===0&&k===6)dmg*=1.2;if(G.w===4&&k===2||G.w===7&&k===3)dmg*=1.15;if(G.w===8&&k===7)dmg*=1.2;
- if(!k)dmg*=1+(level()-1)*.03+stat(0)/100+data.skill[0]*.05;
+ if(!k)dmg*=(1+(level()-1)*.03+stat(0)/100+data.skill[0]*.05)*battleCommander().damage;
  if(k===5&&m.k===4)dmg*=[1,1.4,1.9,2.6,3.5][utility];
  if(k===3&&perk(0)||k===5&&perk(3))dmg*=1.25;
  if(k===1&&perk(6)||!k&&perk(7))dmg*=1.3;
- if(G.time>(G.lastShotSound||0)){sound([410,180,720,95,980,260,120,560,820][k],.045);G.lastShotSound=G.time+.16}p.shot=G.time;p.angle=Math.atan2(m.y-p.y+18,m.x-p.x);p.wait=guns[k][4]/G.haste/rate[fast]/(G.rallyUntil>G.time?1.5:1);
+ if(G.time>(G.lastShotSound||0)){sound([410,180,720,95,980,260,120,560,820][k],.045);G.lastShotSound=G.time+.16}p.shot=G.time;p.angle=Math.atan2(m.y-p.y+18,m.x-p.x);p.wait=guns[k][4]/G.haste/rate[fast]/(G.rallyUntil>G.time?battleCommander().rate:1);
  let color=['#8bffce','#ffd56a','#64edff','#ff8842','#bbfaff','#ff99f1','#ff7733','#a5ff48','#e2ceff'][k];
  function hit(a,b,scale){
- const dealt=hurt(b,dmg*scale*(b.k===2&&b.hp>b.max*.5&&k!==5?(perk(8)?.83:.66):1));p.damage=(p.damage||0)+dealt;if(b.hp<=0)creditKill(p);if(data.damageNumbers&&!data.lowFX&&dealt>0)G.fx.push({x:b.x,y:b.y-25,text:Math.round(dealt),color,t:.55,life:.55});
+ const dealt=hurt(b,dmg*scale*(G.mode!=='challenge'&&b.k===2&&b.hp>b.max*.5&&k!==5?(perk(8)?.83:.66):1),GUN_DAMAGE_CHANNEL[k]);p.damage=(p.damage||0)+dealt;if(b.hp<=0)creditKill(p);if(data.damageNumbers&&!data.lowFX&&dealt>0)G.fx.push({x:b.x,y:b.y-25,text:Math.round(dealt),color,t:.55,life:.55});
  if(k===4)b.slow=2+(perk(1)?1:0);
  G.fx.push({x:a.x,y:a.y-(a===p?32:8),u:b.x,v:b.y-8,t:.13,life:.13,color})
  }
@@ -680,7 +792,7 @@ function shoot(p,m){
  if(k===3){
   let radius=[81,96,112,130,155][utility];burst(m,radius,color);
   for(let b of G.mobs)if(b!==m&&b.hp>0&&dist(b,m)<radius){
-   p.damage+=hurt(b,dmg*.76);if(b.hp<=0)creditKill(p)
+   p.damage+=hurt(b,dmg*.76,'blast');if(b.hp<=0)creditKill(p)
   }
  }
  if(k===4)for(let b of G.mobs)if(dist(b,m)<72){
@@ -698,7 +810,9 @@ function finish(win){
   data.stars[G.i]=Math.max(stars,data.stars[G.i]||0);
   if(win&&stars===3&&!data.perfectRewards?.[G.i]){(data.perfectRewards??={})[G.i]=true;extra+=10}
  }const optionalScrap=claimOptionalGoal(data,G,win,!!benchBackup);extra+=optionalScrap;data.scrap+=extra;save();sound(win?950:110,.6);if(win)sound(newlyUnlocked?1568:1245,.45);
- modal.innerHTML=`<div class="resultPanel ${win?'':'defeat'}"><label>${worlds[G.w][0]} • Sector ${G.i+1}</label><h2>${win?(G.i===39?'Frontier secured':'Sector secured'):'Reactor lost'}</h2><div class="resultStars">${'★'.repeat(stars)+'☆'.repeat(3-stars)}</div><p>+${G.xp} XP · +${extra} scrap</p>${optionalScrap?'<p class="gold">Optional objective complete · +8 scrap included</p>':''}<p>Wave ${G.wave}${G.mode==='endless'?'':'/12'} · ${G.hp}/${maxIntegrity} integrity · ${G.units.length} units deployed</p></div>${newlyUnlocked?`<div class="unlockBanner"><label>New world unlocked</label><h2>${worlds[G.w+1][0]}</h2></div>`:''}${G.drops.map(rewardCard).join('')}<p>${win&&G.mode==='campaign'&&G.i<39?btn('Next sector','start(G.i+1)','go'):''} ${btn('Retry',`start(G.i,'${G.mode||'campaign'}')`)} ${btn('Gear','locker()')} ${btn('Chart','home()')}</p>${volatile?'Session only • storage unavailable':''}`;modal.showModal()
+ const autoNext=G.campaignPilot&&win&&G.mode==='campaign'&&G.i<39&&!benchBackup;
+ if(autoNext)campaignQueue={owner:G,next:G.i+1,notBefore:null};
+ modal.innerHTML=`<div class="resultPanel ${win?'':'defeat'}"><label>${worlds[G.w][0]} • Sector ${G.i+1}</label><h2>${win?(G.i===39?'Frontier secured':'Sector secured'):'Reactor lost'}</h2><div class="resultStars">${'★'.repeat(stars)+'☆'.repeat(3-stars)}</div><p>+${G.xp} XP · +${extra} scrap</p>${optionalScrap?'<p class="gold">Optional objective complete · +8 scrap included</p>':''}<p>Wave ${G.wave}${G.mode==='endless'?'':'/12'} · ${G.hp}/${maxIntegrity} integrity · ${G.units.length} units deployed</p></div>${newlyUnlocked?`<div class="unlockBanner"><label>New world unlocked</label><h2>${worlds[G.w+1][0]}</h2></div>`:''}${G.drops.map(rewardCard).join('')}${autoNext?'<p id=pilotNext>Campaign Autopilot equips stronger gear and deploys in a moment. '+btn('Stop','stopCampaignPilot()')+'</p>':''}<p>${win&&G.mode==='campaign'&&G.i<39?btn('Next sector','start(G.i+1)','go'):''} ${btn('Retry',`start(G.i,'${G.mode||'campaign'}')`)} ${btn('Gear','locker()')} ${btn('Chart','home()')}</p>${volatile?'Session only • storage unavailable':''}`;modal.showModal()
 }
 const BOSS_PHASE_NAMES=['','Vanguard','Guard','Enraged'];
 function bossPhase(m){
@@ -726,7 +840,7 @@ function step(dt){
  let heal=(G.heal-=dt)<=0;if(heal)G.heal=1;
  for(let m of G.mobs){
  if(m.hp<=0)continue;
- if(m.poisonUntil>G.time){let dealt=hurt(m,m.poisonDps*dt);if(m.poisonOwner){m.poisonOwner.damage=(m.poisonOwner.damage||0)+dealt;if(m.hp<=0)creditKill(m.poisonOwner)}if(m.hp<=0)continue}
+ if(m.poisonUntil>G.time){let dealt=hurt(m,m.poisonDps*dt,'toxin');if(m.poisonOwner){m.poisonOwner.damage=(m.poisonOwner.damage||0)+dealt;if(m.hp<=0)creditKill(m.poisonOwner)}if(m.hp<=0)continue}
  if(m.regen)m.hp=Math.min(m.max,m.hp+m.max*.012*dt);
  m.d+=dt*m.speed*bossPhase(m)*((m.slow-=dt)>0?(1-(m.chill||.5)):1);
  m.segment??=0;
@@ -746,7 +860,7 @@ function step(dt){
  if(m.hp>0)return true;
  if(m.split)for(let j=0;j<2;j++)offspring.push({...m,k:1,split:false,regen:false,shield:0,hp:m.max*.25,max:m.max*.25,speed:m.speed*1.35,segment:0,d:Math.max(0,m.d-j*18)});
  if(G.time>(G.lastPop||0)){sound(340+(G.xp%7)*55,.055);G.lastPop=G.time+.12}
- let xp=m.k===4?50:2;G.xp+=xp;data.xp+=xp;G.cash+=m.k===4?50:4;if(G.selected||G.draft){
+ let xp=m.k===4?50:2;G.xp+=xp;data.xp+=xp;G.cash+=m.k===4?50:4;feelKill(m.k===4?50:4);if(G.selected||G.draft){
   const p=G.draft||G.selected,prices=G.draft?guns.slice(1).map(g=>g[1]):p.k>0?[0,1,2].map(j=>cost(p,j)):[];
   if(prices.some(v=>G.cash>=v&&G.cash-(m.k===4?50:4)<v))controls()
  }burst(m,m.k===4?100:23,'#ffb077');if(quality()>=2&&!data.lowFX){G.fx.push({x:m.x,y:m.y,size:m.k===4?145:42,color:'#ff9a55',t:.65,life:.65})}
@@ -933,6 +1047,7 @@ function impactFeedback(strong=false){
  }catch(_){}
 }
 function draw(){
+ const feel=battleFeel.get(G), feelTime=performance.now();
  const now=performance.now(), shake=G.impactUntil>now&&!G.paused&&!G.over&&!G.draft&&!data.lowFX&&!impactReduced?.matches&&(data.screenShake===1||data.screenShake===2);
  if(shake){
   const gain=Math.min(1,(G.impactUntil-now)/160)*(data.screenShake===2?5:2.5);
@@ -958,7 +1073,10 @@ function draw(){
   oval(d.x,d.y,38,38,c+'44',c,4)
  }
  for(let p of G.units)if(p!==G.draft?.move){
-  oval(p.x,p.y+4,38,28,'#070e1c','#92aabd',2);unit(p)
+  const masteryTrim=weaponMasteryTrim(p.k);
+  const age=feelTime-(feel?.build.get(p)??-Infinity);
+  if(age<420&&!data.lowFX&&!impactReduced?.matches){const t=age/420;oval(p.x,p.y+4,25+23*t,16+16*t,null,'#83f6ce',2);ctx.save();ctx.translate(p.x,p.y);const rise=.78+.22*Math.min(1,t*2);ctx.scale(rise,rise);ctx.translate(-p.x,-p.y);oval(p.x,p.y+4,38,28,'#070e1c',masteryTrim||'#92aabd',masteryTrim?3:2);unit(p);ctx.restore()}
+  else{oval(p.x,p.y+4,38,28,'#070e1c',masteryTrim||'#92aabd',masteryTrim?3:2);unit(p)}
  }
  if(G.draft&&d.k>=0){ctx.globalAlpha=.72;unit(d);ctx.globalAlpha=1}
  for(let m of G.mobs)bug(m);
@@ -968,10 +1086,10 @@ function draw(){
  if(f.size){if(data.lowFX&&f.size<100)continue;let r=f.size*(1-f.t/f.life);oval(f.x,f.y,r,r,f.color+'45',f.color,4);glow(f.x,f.y,Math.max(1,r*1.45),f.color+'af');
  if(!data.lowFX)for(let j=0;j<[0,8,14,24][quality()];j++){let a=j*6.283/[1,8,14,24][quality()]+f.x,d=r*(1.1+.4*Math.sin(j));box(f.x+d*Math.cos(a),f.y+d*Math.sin(a),4,3,'#fff5c8')}}
  else{if(quality()>=2){line([[f.x,f.y],[f.u,f.v]],f.color+'33',16);glow(f.x,f.y,22,f.color+'77');glow(f.u,f.v,18,f.color+'55')}line([[f.x,f.y],[f.u,f.v]],f.color,6);line([[f.x,f.y],[f.u,f.v]],'white',2)}
- }ctx.globalAlpha=1;if(shake)ctx.restore();hud()
+ }ctx.globalAlpha=1;if(shake)ctx.restore();drawFeel(feel,feelTime);hud()
 }
 
-const diag={version:'0.1.7',started:new Date().toISOString(),frames:[],events:[],errors:[],counts:{},benchmark:null};
+const diag={version:'0.1.8',started:new Date().toISOString(),frames:[],events:[],errors:[],counts:{},benchmark:null};
 function diagEvent(type,detail){diag.counts[type]=(diag.counts[type]||0)+1;if(diag.events.length>=80)diag.events.shift();diag.events.push({type,detail,t:Math.round(performance.now())})}
 function diagError(e){if(diag.errors.length<30)diag.errors.push(String(e).slice(0,500))}
 if(typeof window.addEventListener==='function'){window.addEventListener('error',e=>diagError(e.message));window.addEventListener('unhandledrejection',e=>diagError(e.reason));}
@@ -1008,7 +1126,7 @@ function frame(now){
  while(dt>0&&!G.over){const slice=Math.min(dt,1/60);step(slice);dt-=slice}
  if(!data.fpsLimit||now-lastDraw>=1000/data.fpsLimit-1){draw();lastDraw=now}
  }
- scoreTick();last=now;requestAnimationFrame(frame)
+ campaignPilotTick(now);scoreTick();last=now;requestAnimationFrame(frame)
 }
 save();home();showIntro();requestAnimationFrame(frame)
 </script></html>

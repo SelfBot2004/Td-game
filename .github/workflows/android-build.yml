@@ -30,6 +30,8 @@ jobs:
           node test-progression.js
           node test-fusion.js
           node test-objectives.js
+          node test-tactics.js
+          node test-mastery.js
           mkdir -p android/app/src/main/assets
           cp index.html android/app/src/main/assets/index.html
       - name: Build APK
