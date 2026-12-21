@@ -1,4 +1,4 @@
-<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Riftwatch • Frontier</title>
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Riftwatch • Frontier</title><style>.titleMore{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.titleMore button{width:100%;font-size:.88rem}.battleHelp{display:grid;gap:1px;min-width:150px;max-width:225px;white-space:normal}.battleHelp small{color:#b5cbd8;font-size:.72rem}.qaRows{padding-left:1.3em;display:grid;gap:6px}#diagRaw{margin-top:12px}</style>
 <style>
 *{box-sizing:border-box;touch-action:manipulation}body{margin:0;background:#060d17;color:#eaffff;font:16px system-ui;--a:#83f6ce;user-select:none}
 #app{height:100dvh;overflow:auto;background:radial-gradient(ellipse at 70% 15%,#1b3447,transparent 72%)}
@@ -284,7 +284,12 @@ function startupJingle(){if(!data.sound||!window.AudioContext)return;try{audio??
 function dismissIntro(){const e=$('introOverlay');if(e)e.remove()}
 function showIntro(){if(introSeen||typeof document.createElement!=='function'||!document.body)return;introSeen=true;const e=document.createElement('div');e.id='introOverlay';e.className='introOverlay';e.innerHTML='<div class="planetArt"></div><svg class="flyship" aria-hidden="true" focusable="false" viewBox="0 0 160 60"><path d="M5 30L55 22 78 5 102 21 151 30 102 39 78 55 55 38Z" fill="#698b9f" stroke="#c4e8ef" stroke-width="1.5"/><path d="M38 26L8 30 38 34" fill="#83f6ce"/><path d="M64 26L105 30 64 34Z" fill="#83f6ce"/><path d="M4 30H-40" stroke="#83f6ce" stroke-width="3"/></svg><div class="introLogo"><svg viewBox="0 0 100 100"><path d="M50 4 92 25 85 72 50 96 15 72 8 25Z" fill="#101f30" stroke="#83f6ce" stroke-width="4"/><path d="M54 13 28 53 47 53 40 87 75 40 55 40Z" fill="#83f6ce"/></svg><h1>RIFT<span style="color:#83f6ce">WATCH</span></h1><label>Frontier defence</label></div><button class="introSkip" onclick="dismissIntro()">Skip ›</button>';document.body.appendChild(e);e.addEventListener('pointerdown',()=>startupJingle(),{once:true});setTimeout(dismissIntro,3000)}
 function home(){
- screen(`<section class="titleScene"><div class="planetArt"></div><svg class="flyship" viewBox="0 0 160 60"><path d="M5 30L55 22 78 5 102 21 151 30 102 39 78 55 55 38Z" fill="#698b9f" stroke="#c4e8ef" stroke-width="1.5"/><path d="M38 26L8 30 38 34" fill="#83f6ce"/><path d="M64 26L105 30 64 34Z" fill="#83f6ce"/><path d="M4 30H-40" stroke="#83f6ce" stroke-width="3"/></svg><div><svg class="brandMark" aria-hidden="true" focusable="false" viewBox="0 0 100 100"><path d="M50 4 92 25 85 72 50 96 15 72 8 25Z" fill="#101f30" stroke="#83f6ce" stroke-width="4"/><path d="M54 13 28 53 47 53 40 87 75 40 55 40Z" fill="#83f6ce"/><path d="M15 30 28 35M85 30 72 35" stroke="#ffca62" stroke-width="4"/></svg><label>Frontier defence • 01</label><h1>RIFT<span style="color:#83f6ce">WATCH</span></h1><p>Defend the frontier. Build your arsenal. Conquer ten worlds.</p><small>COMMANDER LV ${level()} · ★ ${total()} / 120</small></div><div class="titleActions">${btn('PLAY CAMPAIGN','worldSelect()','go')}${suspendedBattleCard()}${campaignAction()}${btn('Commander & arsenal','locker()')}${btn('Survival & challenges','modes()')}${btn('Settings & diagnostics','settingsMenu()')}${btn('Run quick QA','beginQuickQA()')}</div></section>`)
+ // Keep the next playable action above utilities, without burying the one-tap test.
+ const resume=suspendedBattleCard(),next=maps.findIndex((_,i)=>!data.stars[i]);
+ const campaign=resume
+  ?btn('PLAY CAMPAIGN','worldSelect()')
+  :btn(next>0?'CONTINUE CAMPAIGN':'PLAY CAMPAIGN',next>=0?'mission('+next+')':'worldSelect()','go')+(next>=0?btn('Choose a level','worldSelect()'):'');
+ screen(`<section class="titleScene"><div class="planetArt"></div><svg class="flyship" viewBox="0 0 160 60"><path d="M5 30L55 22 78 5 102 21 151 30 102 39 78 55 55 38Z" fill="#698b9f" stroke="#c4e8ef" stroke-width="1.5"/><path d="M38 26L8 30 38 34" fill="#83f6ce"/><path d="M64 26L105 30 64 34Z" fill="#83f6ce"/><path d="M4 30H-40" stroke="#83f6ce" stroke-width="3"/></svg><div><svg class="brandMark" aria-hidden="true" focusable="false" viewBox="0 0 100 100"><path d="M50 4 92 25 85 72 50 96 15 72 8 25Z" fill="#101f30" stroke="#83f6ce" stroke-width="4"/><path d="M54 13 28 53 47 53 40 87 75 40 55 40Z" fill="#83f6ce"/><path d="M15 30 28 35M85 30 72 35" stroke="#ffca62" stroke-width="4"/></svg><label>Frontier defence • 01</label><h1>RIFT<span style="color:#83f6ce">WATCH</span></h1><p>Defend the frontier. Build your arsenal. Conquer ten worlds.</p><small>COMMANDER LV ${level()} · ★ ${total()} / 120</small></div><div class="titleActions">${resume}${campaign}<div class="titleMore" aria-label="More options">${btn('Gear & skills','locker()')}${btn('Other modes','modes()')}${btn('Settings','settingsMenu()')}${btn('Run quick QA','beginQuickQA()')}</div></div></section>`)
 }
 function worldSelect(){
  screen(`<div class="menuNav"><div><label>Campaign / galaxy chart</label><h2>Choose your world</h2></div><strong class="gold">★ ${total()} / 120</strong>${btn('‹ Title','home()')}</div><div class="worldGrid">${worlds.map(([n,c,,item,t],i)=>{let cleared=maps.slice(i*4,i*4+4).filter((_,j)=>data.stars[i*4+j]).length;return `<button class="world worldTile ${unlocked(i*4)?'':'locked'}" style="--sky:${c}" onclick="sector(${i})"><label>${String(i+1).padStart(2,'0')} · ${t}</label><b>${n}</b><small>${unlocked(i*4)?cleared+' / 4 cleared':('Locked · Clear sector '+i*4+' in '+worlds[i-1][0])}</small><small class="gold">◆ ${item}</small><div class="progressTrack"><i style="width:${cleared*25}%"></i></div></button>`}).join('')}</div>`)
@@ -307,7 +312,7 @@ function claimOptionalGoal(d,g,win,benchmark=false){
  const spec=optionalGoal(g.i,g);if(!spec.met)return 0;
  (d.optionalGoals??={})[g.i]=true;return spec.bonus
 }
-function mission(i){if(!unlocked(i))return;let w=i>>2;const goal=optionalGoal(i);screen(`<div class="menuNav"><div><label>${worlds[w][0]} / sector ${i+1}</label><h2>${maps[i][2]}</h2></div>${btn('‹ Levels','sector('+w+')')}</div><div class="missionPanel">${routePreview(i,worlds[w][1])}<div><label>Mission briefing</label><p>Defend 12 waves. Boss encounters on waves 6 and 12.</p><p><b>Optional · ${goal.label}</b><br>${goal.target} · ${goalClaimed(data,i)?'Reward collected':'+8 scrap once (manual campaign)'}</p><p class="gold">${'★'.repeat(data.stars[i]||0)+'☆'.repeat(3-(data.stars[i]||0))}</p><small>Best wave: ${data.records?.[i]?.bestWave||0} · Best integrity: ${data.records?.[i]?.bestHP||0}/20</small><div class="missionActions">${btn('Deploy','requestBattle('+i+')','go')}${btn('Autopilot deploy','requestBattle('+i+',\'campaign\',1)')}${btn('Autopilot campaign','requestBattle('+i+',\'campaign\',2)')}${btn('Hardcore','requestBattle('+i+',\'challenge\')')}</div></div></div>`,()=>sector(w))}
+function mission(i){if(!unlocked(i))return;let w=i>>2;const goal=optionalGoal(i);screen(`<div class="menuNav"><div><label>${worlds[w][0]} / sector ${i+1}</label><h2>${maps[i][2]}</h2></div>${btn('‹ Levels','sector('+w+')')}</div><div class="missionPanel">${routePreview(i,worlds[w][1])}<div><label>Mission briefing</label><p>Defend 12 waves. Boss encounters on waves 6 and 12.</p><p><b>Optional · ${goal.label}</b><br>${goal.target} · ${goalClaimed(data,i)?'Reward collected':'+8 scrap once (manual campaign)'}</p><p class="gold">${'★'.repeat(data.stars[i]||0)+'☆'.repeat(3-(data.stars[i]||0))}</p><small>Best wave: ${data.records?.[i]?.bestWave||0} · Best integrity: ${data.records?.[i]?.bestHP||0}/20</small><div class="missionActions">${btn('Play level','requestBattle('+i+')','go')}${btn('Let AI play this level','requestBattle('+i+',\'campaign\',1)')}${btn('Let AI play the campaign','requestBattle('+i+',\'campaign\',2)')}${btn('Hardcore','requestBattle('+i+',\'challenge\')')}</div></div></div>`,()=>sector(w))}
 function periodicPeriod(kind,now=new Date()){
  const day=Math.floor(Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())/86400000);
  return kind==='daily'?day:day-((day+3)%7+7)%7;
@@ -360,18 +365,23 @@ function settingsMenu(page=settingsPage){
  ];
  const controls=[
   section('Touch layout','Adjust the interface without changing the battlefield.',
-   btn(data.uiSize===1?'UI size: Large':'UI size: Standard',`setAccess('uiSize',${data.uiSize===1?0:1})`,data.uiSize===1?'on':'')+accessToggle('Left-handed controls','leftHanded')+accessToggle('Colour-independent cues','colourAid')),
+   btn(data.uiSize===1?'UI size: Large':'UI size: Standard',`setAccess('uiSize',${data.uiSize===1?0:1})`,data.uiSize===1?'on':'')+accessToggle('Left-handed controls','leftHanded')+accessToggle('Extra route and health patterns','colourAid')),
   section('Placement','Direct drag-and-drop is the default. Add snapping or a build confirmation if you want more control.',
    accessToggle('Snap to grid','snapPlacement')+accessToggle('Confirm before building','confirmPlacement'))
  ];
  const effects=[
   section('Audio & effects','Sound effects and music can be switched independently.',
-   btn(data.sound?'Sound on':'Sound off','data.sound=!data.sound;save();settingsMenu()',data.sound?'on':'')+btn(data.music?'Music on':'Music off','toggleScore()',data.music?'on':'')+btn(data.lowFX?'Reduced effects':'Full effects','data.lowFX=!data.lowFX;save();settingsMenu()',data.lowFX?'on':'')),
+   btn('Sound effects: '+(data.sound?'On':'Off'),'data.sound=!data.sound;save();settingsMenu()',data.sound?'on':'')+btn('Music: '+(data.music?'On':'Off'),'toggleScore()',data.music?'on':'')+btn('Reduced effects: '+(data.lowFX?'On':'Off'),'data.lowFX=!data.lowFX;save();settingsMenu()',data.lowFX?'on':'')),
   section('Impact feedback','Reduced effects or system reduced motion turn off shake and vibration.',
    [0,1,2].map(v=>btn(['Shake: Off','Shake: Subtle','Shake: Strong'][v],`setAccess('screenShake',${v})`,(data.screenShake??0)===v?'on':'')).join('')+accessToggle('Haptics','haptics'))
  ];
- const dataTools=[section('Saves, tests & training','Save data stays on this device unless you export it.',
-   btn('Run quick QA','beginQuickQA()','go')+btn('Diagnostics','diagnostics()')+btn('Export save','exportSave()')+btn('Import save','importSave()')+btn('Field training','help()'))];
+ const dataTools=[
+  section('Test the game','Quick QA plays three levels by itself. It does not change your progress.',
+   btn('Run quick QA','beginQuickQA()','go')+btn('View test reports','diagnostics()')),
+  section('Back up your progress','Export saves a copy. Import replaces your current save only after you confirm.',
+   btn('Export save','exportSave()')+btn('Import save','importSave()')),
+  section('Learn to play','A short guide to placing towers, using your Commander and beating bosses.',btn('Field training','help()'))
+ ];
  const tabs=settingsPages.map((label,i)=>`<button aria-pressed="${i===settingsPage}" class="${i===settingsPage?'on':''}" onclick="settingsMenu(${i})">${label}</button>`).join('');
  screen(`<section class="settingsDeck"><div class="menuNav"><div><label>Game preferences</label><h2>Settings</h2></div>${btn('‹ Title','home()')}</div><div class="settingsTabs" role="group" aria-label="Settings sections">${tabs}</div><div class="settingsContent">${[graphics,controls,effects,dataTools][settingsPage].join('')}</div></section>`);
 }
@@ -571,7 +581,7 @@ function autoAdvance(dt){
 function rally(){if(!G||!G.active||G.paused||G.over||level()<5||G.rallyUsed===G.wave)return;G.rallyUsed=G.wave;const spec=battleCommander();G.rallyUntil=G.time+spec.duration;note(spec.title+' rally • +'+Math.round((spec.rate-1)*100)+'% fire rate');sound(880);controls()}
 function pauseGame(){
  if(!G||G.over||G.paused||benchBackup)return;checkpoint();G.paused=true;hud();
- modal.innerHTML=`<h2>Paused · ${maps[G.i][2]}</h2><div class=row>${btn('Resume battle','G.paused=false;modal.close();hud()','go')} ${btn(G.hero?'Save & main menu':'Main menu','home()')}</div><p>Gun selection and upgrades freeze combat. Choose two paths, one up to tier 4 and the other up to tier 2. Each special path tier adds 4.5% base range. Auto waits four seconds between waves and stops before bosses. Selecting a unit or building holds the countdown.</p><p>${btn(data.sound?'Mute':'Enable sound','data.sound=!data.sound;save();refreshPause()')} ${btn(data.lowFX?'Full effects':'Reduced effects','data.lowFX=!data.lowFX;save();refreshPause()')} ${btn(data.damageNumbers?'Hide damage':'Show damage','data.damageNumbers=!data.damageNumbers;save();refreshPause()')}</p>${btn('Diagnostics','diagnostics()')} ${btn('Restart wave','restartWave()','',!canRestartWave())} ${btn('Restart sector',`requestBattle(G.i,'${G.mode||'campaign'}')`)} ${btn('Sector list','sector(G.w)')}`;modal.showModal()
+ modal.innerHTML=`<h2>Paused · ${maps[G.i][2]}</h2><div class=row>${btn('Resume battle','G.paused=false;modal.close();hud()','go')} ${btn(G.hero?'Save & main menu':'Main menu','home()')}</div><p>Your battle is paused. Saving and going to the main menu lets you come back to this wave.</p><p>${btn(data.sound?'Mute':'Enable sound','data.sound=!data.sound;save();refreshPause()')} ${btn(data.lowFX?'Full effects':'Reduced effects','data.lowFX=!data.lowFX;save();refreshPause()')} ${btn(data.damageNumbers?'Hide damage':'Show damage','data.damageNumbers=!data.damageNumbers;save();refreshPause()')}</p>${btn('Test reports','diagnostics()')} ${btn('Restart wave','restartWave()','',!canRestartWave())} ${btn('Restart sector',`requestBattle(G.i,'${G.mode||'campaign'}')`)} ${btn('Sector list','sector(G.w)')}`;modal.showModal()
 }
 function refreshPause(){modal.close();G.paused=false;pauseGame()}
 modal.oncancel=e=>e.preventDefault();
@@ -599,14 +609,15 @@ function rule(p,j){
  return ''
 }
 function pathCard(p,j){
- const r=ranks(p)[j],w=weaponPaths[p.k],lock=rule(p,j),limit=lock==='Secondary cap'?2:4;
+ const r=ranks(p)[j],w=weaponPaths[p.k],lock=rule(p,j),limit=ranks(p).some((rank,k)=>k!==j&&rank>2)?2:4,label=['Damage','Fire rate',w[2]][j];
  const fx=j===0?power.slice(1).map(v=>v+'× damage'):j===1?rate.slice(1).map(v=>v+'× fire rate'):w[3];
  const art=['M3 12h18 M12 3v18','M13 2 5 14h6l-1 8 9-12h-6z','M4 12h5m0 0 9-7m-9 7 9 7'][j];
  const badge='<svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="'+art+'" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>';
  const tiers=fx.map((e,i)=>'<small'+(i<r?' class="gold"':'')+'>'+(i<r?'◆':i===r&&!lock?'▷':'◇')+' '+(i+1)+' · '+e+'</small>').join('');
  const price=lock?null:cost(p,j);
- const hint=lock==='Max'?'Maximum tier':lock||('Next: '+fx[r]+' · ◈ '+price+(G.cash<price?' · Need '+(price-G.cash)+' more':''));
- return '<div class="battleUpgrade">'+btn(badge+' '+w[j]+' '+r+'/'+limit+'<small>'+hint+'</small>','upgrade('+j+')',r?'on':'',!!lock||G.cash<price)+'<details><summary aria-label="All tiers for '+w[j]+'">Tier chart</summary>'+tiers+'</details></div>';
+ const help={'Max':'Fully upgraded','Two paths chosen':'You already chose two paths','Secondary cap':'Only one path can go past tier 2'};
+ const hint=help[lock]||(fx[r]+' · '+price+' credits'+(G.cash<price?' (need '+(price-G.cash)+' more)':''));
+ return '<div class="battleUpgrade">'+btn(badge+' '+label+' '+r+'/'+limit+'<small>'+hint+'</small>','upgrade('+j+')',r?'on':'',!!lock||G.cash<price)+'<details><summary aria-label="All tiers for '+label+'">All tiers</summary>'+tiers+'</details></div>';
 }
 function chooseGun(k){
  if(G.draft){G.draft.k=k}else G.pick=k;
@@ -620,7 +631,7 @@ function beginPlacement(e,k){
  if(!G||placementDrag||G.paused||G.over||G.pilot||benchBackup||e.isPrimary===false||e.button!==0||!guns[k]||G.cash<guns[k][1]||(!G.hero)!==(k===0))return;
  e.preventDefault();
  const draft={k,l:1,wait:0,angle:0,x:-100,y:-100};
- placementDrag={id:e.pointerId,k,battle:G,draft,before:{draft:G.draft,pick:G.pick,selected:G.selected,aim:G.aim}};
+ placementDrag={id:e.pointerId,k,battle:G,draft,startX:e.clientX,startY:e.clientY,before:{draft:G.draft,pick:G.pick,selected:G.selected,aim:G.aim}};
  G.pick=null;G.selected=null;G.aim=false;G.draft=draft;
  e.currentTarget?.setPointerCapture?.(e.pointerId);
  diagEvent('dragStart',k);
@@ -658,7 +669,13 @@ function endPlacement(e,cancel=false){
    return
   }
  }
- Object.assign(G,d.before);controls();diagEvent('dragCancelled',d.k)
+ Object.assign(G,d.before);
+ // A short tap on an arsenal card selects it; a cancelled or invalid drag still cancels.
+ if(!cancel&&e&&canvas&&d.k>0&&!G.paused&&!G.over&&!G.pilot&&!benchBackup&&
+    Math.hypot(e.clientX-d.startX,e.clientY-d.startY)<=12&&!insidePlay(placementPoint(e,canvas))){
+  chooseGun(d.k);return
+ }
+ controls();diagEvent('dragCancelled',d.k)
 }
 if(typeof window.addEventListener==='function'){
  window.addEventListener('pointermove',movePlacement,{passive:false});
@@ -823,19 +840,25 @@ function controls(){
   s+=btn('Cancel','clearPick()')
  }
  else if(G.pick===-1)s=tray()+btn('Close','clearPick()');
- else if(G.pick>0)s=guns[G.pick][0]+' · '+guns[G.pick][3]+' dmg · '+guns[G.pick][4]+'s · Tap terrain'+btn('Change','chooseGun(-1)')+btn('Cancel','clearPick()');
- else if(!G.hero)s='<strong>Drag your commander onto the battlefield</strong>'+tray();
- else if(G.aim)s='Strike kills explode • Tap a cluster '+btn('Cancel','clearPick()');
+ else if(G.pick>0)s=guns[G.pick][0]+' · '+guns[G.pick][3]+' dmg · '+guns[G.pick][4]+'s · Tap open ground to preview'+btn('Change','chooseGun(-1)')+btn('Cancel','clearPick()');
+ else if(!G.hero)s='<div class=battleHelp><b>Place your free Commander</b><small>Tap open ground beside the road, or drag the card onto the map.</small></div>'+tray();
+ else if(G.aim)s='Tap a group of enemies to use Strike. '+btn('Cancel','clearPick()');
  else if(p){
  s='<div><b>'+guns[p.k][0]+'</b><small>'+Math.round(range(p))+' range · '+Math.round(p.damage||0)+' dealt · '+(p.kills||0)+' kills'+(synergy(p)>1?' · +8% synergy':'')+'</small></div>';
- s+=btn('Aim · '+targeting[p.target||0],'switchTarget()');
+ s+=btn('Target: '+targeting[p.target||0],'switchTarget()');
  if(!p.k)s+='Lv '+level();
  else {
  s+='<div class="battleUpgradeGrid" aria-label="Upgrade paths">'+[0,1,2].map(j=>pathCard(p,j)).join('')+'</div>';
  s+=btn('Sell +'+refund(p),'sell()')
  }
  if(!G.wave)s+=btn('Move','relocate()');s+=btn('Close','clearPick()')
- }else s=tray()+(!G.wave&&G.units.some(u=>u.k>0)?btn('Undo last tower','undoLastTower()'):'')+btn('Strike','G.aim=true;controls()','',G.cd>0||!G.active)+(level()>=5?btn('Rally','rally()','',!G.active||G.rallyUsed===G.wave):'')+'<span>'+(G.active?'Defending':intel(G.wave+1))+'</span>'+(!G.active?btn('Intel','wavePreview()'):'')+btn(G.active?'In combat':'Start wave '+(G.wave+1),'launch()','go',G.active);
+ }else{
+  const first=!G.wave&&!benchBackup;
+  const next=G.active?btn('Strike','G.aim=true;controls()','',G.cd>0)+(level()>=5?btn('Rally','rally()','',G.rallyUsed===G.wave):'')
+    :btn('Start wave '+(G.wave+1),'launch()','go')+btn('Wave preview','wavePreview()');
+  s=next+(first?'<div class=battleHelp><b>Build your defence</b><small>Tap a tower then the ground, or drag it beside the road.</small></div>':'')+
+    tray()+(first&&G.units.some(u=>u.k>0)?btn('Undo last tower','undoLastTower()'):'');
+ }
  bar.innerHTML=s;if(bar.querySelectorAll)bar.querySelectorAll('[data-gun]').forEach(el=>el.onpointerdown=e=>beginPlacement(e,Number(el.dataset.gun)));hud()
 }
 function hud(){
@@ -947,6 +970,7 @@ function tap(e){if(benchBackup&&!e.pilot)return;
  }
  if(G.pick>0)return preview(snapDrop(q),G.pick);
  if(G.draft)return preview(snapDrop(q),G.draft.k,G.draft.move);
+ if(!G.hero&&!G.pilot)return preview(snapDrop(q),0);
  G.selected=G.units.find(p=>dist(q,p)<45)||null;
  controls()
 }
@@ -1438,7 +1462,7 @@ function draw(){
  }ctx.globalAlpha=1;if(shake)ctx.restore();drawFeel(feel,feelTime);hud()
 }
 
-const diag={version:'0.1.15',started:new Date().toISOString(),frames:[],events:[],errors:[],counts:{},benchmark:null};
+const diag={version:'0.1.16',started:new Date().toISOString(),frames:[],events:[],errors:[],counts:{},benchmark:null};
 function diagEvent(type,detail){diag.counts[type]=(diag.counts[type]||0)+1;if(diag.events.length>=80)diag.events.shift();diag.events.push({type,detail,t:Math.round(performance.now())})}
 function diagError(e){if(diag.errors.length<30)diag.errors.push(String(e).slice(0,500))}
 if(typeof window.addEventListener==='function'){window.addEventListener('error',e=>diagError(e.message));window.addEventListener('unhandledrejection',e=>diagError(e.reason));}
@@ -1446,7 +1470,7 @@ function diagReport(){const f=diag.frames.slice().sort((a,b)=>a-b),mean=f.reduce
 async function copyDiagnostics(){
  const report=diagReport(),t=$('diagText'),status=$('diagCopyStatus');
  const announce=message=>{if(status)status.textContent=message};
- const select=()=>{if(t){t.value=report;t.focus?.();t.select?.();t.setSelectionRange?.(0,report.length)}};
+ const select=()=>{if(t){const details=$('diagRaw');if(details)details.open=true;t.value=report;t.focus?.();t.select?.();t.setSelectionRange?.(0,report.length)}};
  if(t)t.value=report;
  if(typeof RiftAndroid!=='undefined'&&typeof RiftAndroid.copy==='function'){
   try{RiftAndroid.copy(report);announce('Sent to the Android clipboard.');return 'android'}catch(_){}
@@ -1469,7 +1493,21 @@ function diagnostics(){
  if(!diagnosticsOpen)diagnosticsReturn={battle:G,paused:!!G?.paused};
  diagnosticsOpen=true;
  if(G&&!G.over){G.paused=true;hud()}
- modal.close();modal.innerHTML='<h2>Diagnostics</h2><p>Copy this report and paste it into ChatGPT. No account details or save inventory included.</p><p>Quick QA plays three campaign sectors for up to 3½ minutes. Keep the game in the foreground. Your campaign save is kept separate. When it ends, copy this report.</p><textarea id="diagText" aria-label="Diagnostics report" readonly style="width:100%;height:160px"></textarea><p id="diagCopyStatus" role="status" aria-live="polite"></p><p>'+btn('Copy report','copyDiagnostics()','go')+btn('Run quick QA','beginQuickQA()','go')+btn('5-minute stress test','beginBenchmark()')+btn('Close','closeDiagnostics()')+'</p>';modal.showModal();$('diagText').value=diagReport();if(diag.benchmark&&diag.benchmark.status!=='running')$('diagCopyStatus').textContent=qaSummary(diag.benchmark)}
+ const report=diag.benchmark,hasRun=report&&report.status!=='running';
+ modal.close();modal.innerHTML='<h2>Test reports</h2>'+
+  (hasRun?qaVisibleResults(report):'<p>Quick QA plays three campaign levels for you. Leave the game open, then copy the report.</p>')+
+  '<div class="row">'+(hasRun?btn('Copy report','copyDiagnostics()','go'):btn('Run quick QA','beginQuickQA()','go'))+
+  (hasRun?btn('Run quick QA again','beginQuickQA()'):'')+btn('Close','closeDiagnostics()')+'</div>'+
+  '<details id="diagRaw"><summary>Technical details</summary><textarea id="diagText" aria-label="Full test report" readonly style="width:100%;height:160px"></textarea>'+
+  '<div class="row">'+(!hasRun?btn('Copy diagnostics','copyDiagnostics()'):'')+btn('Run 5-minute performance test','beginBenchmark()')+'</div>'+
+  '<small>The 5-minute test measures smoothness under load, not whether you can beat a level.</small></details><p id="diagCopyStatus" role="status" aria-live="polite"></p>';
+ modal.showModal();$('diagText').value=diagReport()
+}
+function qaVisibleResults(report){
+ const labels={cleared:'Cleared',reactor_lost:'Reactor lost',time_limit:'Time limit reached',cancelled:'Stopped',interrupted_hidden:'App left the foreground',error:'Error',window_ended:'Time window ended'};
+ const rows=report.sectors.map(s=>'<li><b>Level '+s.sector+'</b> · '+(labels[s.endState]??'Report incomplete')+' · Wave '+s.waveReached+(s.hp!=null?' · '+s.hp+' reactor health':'')+'</li>').join('');
+ return '<p role="status">'+qaSummary(report)+'</p>'+(rows?'<ul class="qaRows">'+rows+'</ul>':'')
+}
 let benchBackup=null,benchStart=0,benchResults=[],benchPhase=null;
 const benchmarkPlan=[[0,25],[4,50],[8,100]],benchmarkPhaseMs=100000;
 const quickPlan=[[0,0],[14,0],[39,0]],quickPhaseMs=70000,quickSpeed=8;

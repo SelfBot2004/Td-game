@@ -33,5 +33,6 @@ jobs:
           node test-save-recovery.js
           node test-battle-navigation.js
           node test-quick-qa.js
+          node test-simple-ui.js
           node test-mastery.js
           node test-endurance.js
