@@ -37,6 +37,7 @@ jobs:
           node test-battle-navigation.js
           node test-quick-qa.js
           node test-simple-ui.js
+          node test-wave-recovery.js
           node test-mastery.js
           mkdir -p android/app/src/main/assets
           cp index.html android/app/src/main/assets/index.html

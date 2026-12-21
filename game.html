@@ -114,6 +114,21 @@ const btn=(s,f,k='',off=false)=>`<button class="${k}" onclick="${f}" ${off?'disa
 const saveDefaults=()=>({screenShake:0,haptics:false,uiSize:0,leftHanded:false,colourAid:false,snapPlacement:false,confirmPlacement:false,xp:0,stars:{},gear:[],wear:[null,null,null],scrap:0,skill:[0,0,0],uid:0,sound:true});
 const recordObject=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 const saveInt=(v,min,max)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
+function unpackWaveRestart(marker,battle){
+ if(!recordObject(marker)||marker.version!==1||marker.wave!==battle.wave||!battle.active||
+    typeof marker.profile!=='string'||typeof marker.state!=='string'||
+    !Number.isFinite(marker.xp)||marker.xp<0||!saveInt(marker.uid,0,Number.MAX_SAFE_INTEGER))return null;
+ try{
+  const q=JSON.parse(marker.state),collection=JSON.parse(marker.collection),mastery=JSON.parse(marker.mastery);
+  const unit=u=>recordObject(u)&&saveInt(u.k,0,8)&&Number.isFinite(u.x)&&Number.isFinite(u.y);
+  if(!recordObject(q)||!recordObject(collection)||!recordObject(mastery)||!Array.isArray(q.units)||!q.units.every(unit)||
+     q.units.filter(u=>u.k===0).length!==1||!Array.isArray(q.drops)||!q.drops.every(d=>recordObject(d)&&saveInt(d.id,1,marker.uid))||
+     !['hp','cash','time','cd','xp','spawn','heal'].every(k=>Number.isFinite(q[k]))||
+     q.hp<=0||q.cash<0||q.time>battle.time||!saveInt(q.count,1,106))return null;
+  const fields=['units','hp','cash','time','cd','xp','drops','count','spawn','heal','rallyUsed','rallyUntil','pilotClock'];
+  return {state:Object.fromEntries(fields.filter(k=>Object.hasOwn(q,k)).map(k=>[k,q[k]])),collection,mastery};
+ }catch{return null}
+}
 function parseSave(raw){
  const v=JSON.parse(raw);
  if(!recordObject(v))throw Error('Invalid save');
@@ -134,6 +149,7 @@ function parseSave(raw){
      !saveInt(t.wave,0,Number.MAX_SAFE_INTEGER)||!Number.isFinite(t.hp)||!Number.isFinite(t.cash)||!Number.isFinite(t.time)||
      t.mobs.some(m=>!recordObject(m)||!saveInt(m.k,0,4)||!Number.isFinite(m.d)||!Number.isFinite(m.hp)))
     throw Error('Invalid suspended battle');
+  if(c.restart&&!unpackWaveRestart(c.restart,t))delete c.restart;
  }
  for(const key of ['collection','records','mastery','masteryClaims','optionalGoals','challengeWins','periodicRewards']){
   if(d[key]!==undefined&&!recordObject(d[key]))throw Error('Invalid progress');
@@ -514,7 +530,7 @@ function start(i,mode='campaign',resume=false,campaignAuto=false,sectorAuto=fals
  modal.close();app.scrollTop=0;G=state(i);G.commander=benchBackup?'marshal':commanderId(data.commander);G.mode=mode;
  if(campaignAuto&&mode==='campaign'&&!benchBackup){G.campaignPilot=true;G.pilot=true;G.auto=true;G.delay=.8}
  else if(sectorAuto&&!benchBackup){G.pilot=true;G.auto=true;G.delay=1}
- G.maxWave=mode==='endless'?Infinity:12;G.challenge=mode==='challenge';if(G.challenge)G.hp=10;if(rotation)G.hp=rotation.integrity;if(resume){const c=data.checkpoint;if(c&&c.i===i&&c.mode===mode){Object.assign(G,JSON.parse(JSON.stringify(c.state)));restoreBattleOwners(G.mobs,G.units);G.commander=commanderId(c.state.commander);G.hero=G.units.find(p=>p.k===0)||null;G.selected=null;G.draft=null;G.pick=null;G.aim=false;G.paused=false}}sound(480);
+ G.maxWave=mode==='endless'?Infinity:12;G.challenge=mode==='challenge';if(G.challenge)G.hp=10;if(rotation)G.hp=rotation.integrity;if(resume){const c=data.checkpoint;if(c&&c.i===i&&c.mode===mode){Object.assign(G,JSON.parse(JSON.stringify(c.state)));restoreBattleOwners(G.mobs,G.units);G.commander=commanderId(c.state.commander);restoreWaveRestart(c);G.hero=G.units.find(p=>p.k===0)||null;G.selected=null;G.draft=null;G.pick=null;G.aim=false;G.paused=false}}sound(480);
  app.innerHTML=`<div id=battle><nav class="battleHud" aria-label="Battle status and controls"><div id=stats><div class=hudStat><small>Integrity</small><strong id=hudIntegrity></strong></div><div class=hudStat><small>Credits</small><strong id=hudCredits></strong></div><div class=hudStat><small>Wave</small><strong id=hudWave></strong></div><div class=hudPhase><small>Phase</small><strong id=hudPhase></strong></div></div><div class=hudOps>${btn(G.speed+'×','data.speed=G.speed=([1,2,3,5][([1,2,3,5].indexOf(G.speed)+1)%4]);save();this.textContent=G.speed+"×"'.replaceAll('"',"'"))}<button id=modeAuto onclick="toggleAuto(this)"></button><button id=modePilot onclick="togglePilot(this)"></button> ${benchBackup?'<button id=benchStop onclick="stopBenchmark()">Stop test</button>':btn('Pause','pauseGame()')}</div><div class=hudDetail><b>${maps[i][2]}</b><span id=hudCombat></span><span id=hudMission></span></div></nav><div id=field><canvas id=play width=1650 height=765></canvas><div id=note></div><div class="deployBanner"><label>RIFTWATCH • ${worlds[G.w][0]}</label><h2>${maps[i][2]}</h2><small>Deploy your defences</small></div></div><footer id=bar></footer></div>`;
  const scale=[.75,1,1.5,2.8][quality()];$('play').width=Math.round(1100*scale);$('play').height=Math.round(510*scale);ctx=$('play').getContext('2d');ctx.setTransform(scale,0,0,scale,0,0);terrain();note(maps[i][2]);$('play').onpointerdown=tap;$('play').onpointermove=drag;controls();draw()
 }
@@ -536,7 +552,25 @@ function restoreBattleOwners(mobs,units){
   if(lost?.k===7)mob.poisonOwner=lost;
  }
 }
-function checkpoint(){if(benchBackup||!G||G.over||!G.hero)return;const {i,mode,units,hp,cash,wave,time,cd,xp,drops,active,mobs,count,spawn,heal,rallyUsed,rallyUntil,delay,auto,pilot,pilotUsed,commander,campaignPilot}=G;const old=data.checkpoint;data.checkpoint={i,mode,state:{units:units.map(({move,...p})=>p),hp,cash,wave,time,cd,xp,drops,active,mobs:saveBattleMobs(mobs,units),count,spawn,heal,rallyUsed,rallyUntil,delay,auto,pilot,pilotUsed,commander,campaignPilot}};if(pendingBattle?.current===G&&pendingBattle.saved===old)pendingBattle.saved=data.checkpoint;save()}
+function restartProfile(){
+ // Only progress that could be affected by rollback. Display/audio changes don't count.
+ const keys=['xp','uid','lootPity','collection','mastery','masteryClaims','gear','wear','loadouts','scrap','skill','commander','milestoneClaims','periodicRewards','challengeWins','stars','perfectRewards','optionalGoals','weaponTrim'];
+ return JSON.stringify(keys.map(k=>data[k]??null))
+}
+function checkpoint(){
+ if(benchBackup||!G||G.over||!G.hero)return;
+ const {i,mode,units,hp,cash,wave,time,cd,xp,drops,active,mobs,count,spawn,heal,rallyUsed,rallyUntil,delay,auto,pilot,pilotUsed,pilotClock,commander,campaignPilot}=G;
+ const old=data.checkpoint;
+ const state={units:units.map(({move,...p})=>p),hp,cash,wave,time,cd,xp,drops,active,mobs:saveBattleMobs(mobs,units),count,spawn,heal,rallyUsed,rallyUntil,delay,auto,pilot,pilotUsed,pilotClock,commander,campaignPilot};
+ data.checkpoint={i,mode,state};
+ if(canRestartWave()){
+  const {owner,...mark}=waveRestart;
+  data.checkpoint.restart={...mark,profile:restartProfile()};
+ }else if(G.restartNotice)data.checkpoint.restartNotice=G.restartNotice;
+ if(pendingBattle?.current===G&&pendingBattle.saved===old)pendingBattle.saved=data.checkpoint;
+ save()
+}
+
 function resumeBattle(){const c=data.checkpoint;if(c)start(c.i,c.mode,true)}
 function note(s){if(!$('note'))return;$('note').textContent=s;G.until=G.time+3}
 function togglePilot(el){if(benchBackup||!G)return;G.pilot=!G.pilot;if(!G.pilot)stopCampaignPilot();G.auto=G.pilot;G.delay=G.pilot?1:4;clearPick();el.textContent=G.pilot?'Autopilot: On':'Autopilot: Off';diagEvent('pilot',G.pilot)}
@@ -581,7 +615,7 @@ function autoAdvance(dt){
 function rally(){if(!G||!G.active||G.paused||G.over||level()<5||G.rallyUsed===G.wave)return;G.rallyUsed=G.wave;const spec=battleCommander();G.rallyUntil=G.time+spec.duration;note(spec.title+' rally • +'+Math.round((spec.rate-1)*100)+'% fire rate');sound(880);controls()}
 function pauseGame(){
  if(!G||G.over||G.paused||benchBackup)return;checkpoint();G.paused=true;hud();
- modal.innerHTML=`<h2>Paused · ${maps[G.i][2]}</h2><div class=row>${btn('Resume battle','G.paused=false;modal.close();hud()','go')} ${btn(G.hero?'Save & main menu':'Main menu','home()')}</div><p>Your battle is paused. Saving and going to the main menu lets you come back to this wave.</p><p>${btn(data.sound?'Mute':'Enable sound','data.sound=!data.sound;save();refreshPause()')} ${btn(data.lowFX?'Full effects':'Reduced effects','data.lowFX=!data.lowFX;save();refreshPause()')} ${btn(data.damageNumbers?'Hide damage':'Show damage','data.damageNumbers=!data.damageNumbers;save();refreshPause()')}</p>${btn('Test reports','diagnostics()')} ${btn('Restart wave','restartWave()','',!canRestartWave())} ${btn('Restart sector',`requestBattle(G.i,'${G.mode||'campaign'}')`)} ${btn('Sector list','sector(G.w)')}`;modal.showModal()
+ modal.innerHTML=`<h2>Paused · ${maps[G.i][2]}</h2><div class=row>${btn('Resume battle','G.paused=false;modal.close();hud()','go')} ${btn(G.hero?'Save & main menu':'Main menu','home()')}</div><p>Your battle is paused. Saving and going to the main menu lets you come back to this wave.</p><p>${btn(data.sound?'Mute':'Enable sound','data.sound=!data.sound;save();refreshPause()')} ${btn(data.lowFX?'Full effects':'Reduced effects','data.lowFX=!data.lowFX;save();refreshPause()')} ${btn(data.damageNumbers?'Hide damage':'Show damage','data.damageNumbers=!data.damageNumbers;save();refreshPause()')}</p>${btn('Test reports','diagnostics()')} ${btn('Restart wave','restartWave()','',!canRestartWave())}${G.active&&!canRestartWave()?'<small>'+ (G.restartNotice==='progress_changed'?'Restart is available next wave because gear or progress changed while away.':'This save has no start-of-wave snapshot. Restart is available next wave.')+'</small>':''} ${btn('Restart sector',`requestBattle(G.i,'${G.mode||'campaign'}')`)} ${btn('Sector list','sector(G.w)')}`;modal.showModal()
 }
 function refreshPause(){modal.close();G.paused=false;pauseGame()}
 modal.oncancel=e=>e.preventDefault();
@@ -859,7 +893,15 @@ function controls(){
   s=next+(first?'<div class=battleHelp><b>Build your defence</b><small>Tap a tower then the ground, or drag it beside the road.</small></div>':'')+
     tray()+(first&&G.units.some(u=>u.k>0)?btn('Undo last tower','undoLastTower()'):'');
  }
- bar.innerHTML=s;if(bar.querySelectorAll)bar.querySelectorAll('[data-gun]').forEach(el=>el.onpointerdown=e=>beginPlacement(e,Number(el.dataset.gun)));hud()
+ bar.innerHTML=s;if(bar.querySelectorAll)bar.querySelectorAll('[data-gun]').forEach(el=>{
+  el.onpointerdown=e=>beginPlacement(e,Number(el.dataset.gun));
+  el.onclick=e=>{
+   if(e.detail!==0||el.disabled||!G||G.paused||G.over||G.pilot||benchBackup||placementDrag)return;
+   const k=Number(el.dataset.gun);
+   if(k>0&&G.hero&&guns[k]&&G.cash>=guns[k][1])chooseGun(k);
+   else if(k===0&&!G.hero)note('Tap open ground beside the road to preview your Commander.');
+  };
+ });hud()
 }
 function hud(){
  const maxHp=periodicSpec(G.mode)?.integrity??(G.challenge?10:20);
@@ -986,17 +1028,28 @@ function enemyType(v,n){
 let waveRestart=null;
 function rememberWave(){
  if(benchBackup)return;
- waveRestart={owner:G,wave:G.wave,state:JSON.stringify({units:G.units,hp:G.hp,cash:G.cash,time:G.time,cd:G.cd,xp:G.xp,drops:G.drops,count:G.count,spawn:G.spawn,heal:G.heal,rallyUsed:G.rallyUsed,rallyUntil:G.rallyUntil,pilotClock:G.pilotClock}),xp:data.xp,uid:data.uid,pity:data.lootPity,collection:JSON.stringify(data.collection??{}),mastery:JSON.stringify(data.mastery??{})};
+ G.restartNotice=null;
+ waveRestart={owner:G,version:1,wave:G.wave,state:JSON.stringify({units:G.units,hp:G.hp,cash:G.cash,time:G.time,cd:G.cd,xp:G.xp,drops:G.drops,count:G.count,spawn:G.spawn,heal:G.heal,rallyUsed:G.rallyUsed,rallyUntil:G.rallyUntil,pilotClock:G.pilotClock}),xp:data.xp,uid:data.uid,pity:data.lootPity,collection:JSON.stringify(data.collection??{}),mastery:JSON.stringify(data.mastery??{})};
+}
+function restoreWaveRestart(c){
+ if(!G.active)return;
+ G.restartNotice=c.restartNotice==='progress_changed'?'progress_changed':'unavailable';
+ if(!unpackWaveRestart(c.restart,c.state))return;
+ if(c.restart.profile!==restartProfile()){G.restartNotice='progress_changed';return}
+ const {profile,...mark}=c.restart;
+ waveRestart={...mark,owner:G};G.restartNotice=null
 }
 function canRestartWave(){return !!(G?.active&&!G.over&&waveRestart?.owner===G&&waveRestart.wave===G.wave)}
 function restartWave(){
  if(!G?.paused||!canRestartWave())return;
- const snap=waveRestart,removed=new Set(G.drops.filter(g=>g.id>snap.uid).map(g=>g.id));
- Object.assign(G,{rallyUsed:undefined,rallyUntil:undefined,pilotClock:0},JSON.parse(snap.state));
+ const snap=waveRestart,decoded=unpackWaveRestart({...snap,profile:''},G);
+ if(!decoded){waveRestart=null;G.restartNotice='unavailable';refreshPause();return}
+ const removed=new Set(G.drops.filter(g=>g.id>snap.uid).map(g=>g.id));
+ Object.assign(G,{rallyUsed:undefined,rallyUntil:undefined,pilotClock:0},decoded.state);
  G.hero=G.units.find(p=>p.k===0)||null;
  motionByBattle.delete(G);
  Object.assign(G,{mobs:[],fx:[],delay:0,until:0,selected:null,draft:null,pick:null,aim:false,paused:false,lastCheckpoint:G.time,lastPop:0,lastShotSound:0});
- data.xp=snap.xp;data.gear=data.gear.filter(g=>!removed.has(g.id));data.lootPity=snap.pity;data.collection=JSON.parse(snap.collection);data.mastery=JSON.parse(snap.mastery);
+ data.xp=snap.xp;data.gear=data.gear.filter(g=>!removed.has(g.id));data.lootPity=snap.pity;data.collection=decoded.collection;data.mastery=decoded.mastery;
  modal.close();note('Wave '+G.wave+' restarted');checkpoint();controls();
 }
 function launch(){
@@ -1462,7 +1515,7 @@ function draw(){
  }ctx.globalAlpha=1;if(shake)ctx.restore();drawFeel(feel,feelTime);hud()
 }
 
-const diag={version:'0.1.16',started:new Date().toISOString(),frames:[],events:[],errors:[],counts:{},benchmark:null};
+const diag={version:'0.1.17',started:new Date().toISOString(),frames:[],events:[],errors:[],counts:{},benchmark:null};
 function diagEvent(type,detail){diag.counts[type]=(diag.counts[type]||0)+1;if(diag.events.length>=80)diag.events.shift();diag.events.push({type,detail,t:Math.round(performance.now())})}
 function diagError(e){if(diag.errors.length<30)diag.errors.push(String(e).slice(0,500))}
 if(typeof window.addEventListener==='function'){window.addEventListener('error',e=>diagError(e.message));window.addEventListener('unhandledrejection',e=>diagError(e.reason));}
